@@ -99,6 +99,6 @@
 - name: Update message
   ansible.builtin.copy:
     dest: /tmp/message
-    content: "{{ ansible_tuxifier__installdisk }} partitioned and mounted"
+    content: "Installdisk partitioned and mounted"
     mode: "0644"
   changed_when: false
