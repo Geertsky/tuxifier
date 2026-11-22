@@ -185,4 +185,4 @@ mounts, and `qemu-nbd` (to edit the boot entries of the target disk). Four paral
 - Unix socket paths are limited to 108 bytes; the scripts use short paths under `/tmp` for that reason.
 
 All tests that install pass `-e ansible_tuxifier__safe_mode=false`: without it the role is in safe mode, and on an installed target
-it only reports. Safe mode itself is tested by the scenario `safemode`.
+it only reports. Safe mode itself is tested by the scenario `safemode`, which needs `virt-diff` (package `guestfs-tools`).
