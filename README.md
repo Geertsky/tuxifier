@@ -135,6 +135,7 @@ Other scenarios are named `qemu-<distro>-<firmware>-<scenario>`:
 - `distchange`: one distribution installed over another on the same disk (rocky only).
 - `negative`: calls with wrong input fail with a clear message and leave the disk as it was.
 - `kernelmismatch`: `ansible_tuxifier__continue_install` with a kernel that is not in the repository (rocky only).
+- `safemode`: an empty disk is installed without options; safe mode then refuses `ansible_tuxifier__reinstall` and a layout that does not match, and on the existing layout only reports (rocky only).
 - `demo`: the demo site of tuxifier-playbook (httpd, the page and the firewall) is set up on the booted installed system and the page is fetched through a forwarded port. rhel needs a mirror (`QEMU_REPO_URL`) for this, else it is skipped.
 
 The initramfs comes from the sysimage of the distribution that is installed (`QEMU_INITRAMFS` selects another one), because the mode `continue` needs the kernel of the initramfs in the repository of that distribution. The sysimages `rocky8` to `fedora44` are directories in `SYSIMAGE_DIR` (default `~/work/tuxifier`). The Rocky ones are created when missing; build the others with `tests/scripts/sysimage_build.sh`, for example `sysimage_build.sh $(tests/scripts/mirror-url.sh http://192.168.122.1 rhel9)`. It works for every distribution and does not depend on the tests.

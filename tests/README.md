@@ -29,6 +29,7 @@ tests/
   tests_installed.yml        checks of the booted installed system
   tests_negative.yml         wrong input fails clearly and leaves the disk alone
   tests_kernel_mismatch.yml  ansible_tuxifier__continue_install with a kernel that is not in the repository
+  tests_safemode.yml         safe mode refuses to wipe the disks and a layout that does not match
   tests_demo.yml             the demo site of tuxifier-playbook works on the installed system
   tasks/                     shared task files (run_role, verify_*, check_failure, disk_fingerprint, demo_site)
   vars/                      qemu_distro.yml (distribution), qemu_boot_<fw>.yml, qemu_layout_<layout>.yml
@@ -59,7 +60,7 @@ qemu-<distro>-<firmware>-<scenario>          the scenarios
 - `firmware`: `bios` or `uefi`.
 - `mode`: `poweroff` or `continue`.
 - `layout`: `lvm`, `parts`, `luks`, `raid`, `raidluks`, `cryptroot`.
-- `scenario`: `keys`, `selinux`, `negative`, `demo` (all distributions); `distchange`, `kernelmismatch` (rocky only).
+- `scenario`: `keys`, `selinux`, `negative`, `demo` (all distributions); `distchange`, `kernelmismatch`, `safemode` (rocky only).
 
 The flow of mode `poweroff` (`ansible_tuxifier__continue_install: false`):
 
@@ -91,7 +92,7 @@ LUKS devices and RAID arrays; the checks in `verify_installed.yml` are generic a
 - `sysimage.sh rocky8|rocky9|rocky10`: the same for Rocky, with a mirror search.
 - `mirror-url.sh MIRROR DISTRO`: the BaseOS url of a distribution on the local mirror layout.
 - `run-parallel.sh ENV...`: several environments at once.
-- `run-tier.sh TIER`: a set of environments: `smoke` (40), `layouts` (72), `full` (332).
+- `run-tier.sh TIER`: a set of environments: `smoke` (40), `layouts` (72), `full` (338).
 - `common.sh`: the directories and helper functions, sourced by the others.
 
 ## Sysimages
@@ -184,4 +185,4 @@ mounts, and `qemu-nbd` (to edit the boot entries of the target disk). Four paral
 - Unix socket paths are limited to 108 bytes; the scripts use short paths under `/tmp` for that reason.
 
 All tests that install pass `-e ansible_tuxifier__safe_mode=false`: without it the role is in safe mode, and on an installed target
-it only reports. Safe mode itself has no test yet.
+it only reports. Safe mode itself is tested by the scenario `safemode`.

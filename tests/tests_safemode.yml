@@ -1,0 +1,65 @@
+---
+# Safe mode (ansible_tuxifier__safe_mode, default true) refuses what would destroy the install target. The target has been installed
+# by tests_install.yml before, without any option (see the tox envs qemu-<distro>-<fw>-safemode). Both calls here have to fail before
+# the first task that writes, and leave the disk as it was: the first wants to wipe the disks with safe mode on, the second wants a
+# layout that does not match the one on the disk.
+- name: Safe mode refuses to destroy the install target
+  hosts: installer
+  gather_facts: false
+  vars_files:
+    - vars/qemu_distro.yml
+    - "vars/qemu_boot_{{ lookup('ansible.builtin.env', 'QEMU_FIRMWARE') | default('bios', true) }}.yml"
+    - "vars/qemu_layout_{{ lookup('ansible.builtin.env', 'QEMU_LAYOUT') | default('lvm', true) }}.yml"
+  environment: "{{ __test_python_nest_environment }}"
+  tasks:
+    - name: Fingerprint the install target before
+      ansible.builtin.include_tasks: tasks/disk_fingerprint.yml
+
+    - name: Call the role with ansible_tuxifier__reinstall and safe mode on
+      block:
+        - name: Run the role
+          ansible.builtin.include_role:
+            name: geertsky.tuxifier.ansible_tuxifier
+          vars:
+            ansible_tuxifier__reinstall: true
+        - name: The role did not fail
+          ansible.builtin.set_fact: {__test_failed_task: "", __test_failed_msg: ""}
+      rescue:
+        - name: Keep the failure
+          ansible.builtin.set_fact:
+            __test_failed_task: "{{ ansible_failed_task.name }}"
+            __test_failed_msg: "{{ (ansible_failed_result.msg | default('') | string) ~ ' ' ~ (ansible_failed_result.message | default('') | string) }}"
+
+    - name: Check the failure
+      ansible.builtin.include_tasks: tasks/check_failure.yml
+      vars:
+        __test_expect_task: ansible_tuxifier__reinstall wipes the disks
+        __test_expect_msg: ansible_tuxifier__safe_mode=false
+        __test_fingerprint_before: "{{ __test_fingerprint }}"
+
+    - name: Call the role with a layout that does not match the disk, with safe mode on
+      block:
+        - name: Run the role
+          ansible.builtin.include_role:
+            name: geertsky.tuxifier.ansible_tuxifier
+          vars:
+            # The third partition holds the physical volume of the installed layout, here it would be a filesystem.
+            ansible_tuxifier__installdisk:
+              - name: /dev/vda
+                type: partition
+                disks: [/dev/vda]
+                volumes: "{{ __test_boot_volumes + [{'name': '3', 'size': '1GiB', 'fs_type': 'ext4', 'mount_point': '/scratch'}] }}"
+        - name: The role did not fail
+          ansible.builtin.set_fact: {__test_failed_task: "", __test_failed_msg: ""}
+      rescue:
+        - name: Keep the failure
+          ansible.builtin.set_fact:
+            __test_failed_task: "{{ ansible_failed_task.name }}"
+            __test_failed_msg: "{{ (ansible_failed_result.msg | default('') | string) ~ ' ' ~ (ansible_failed_result.message | default('') | string) }}"
+
+    - name: Check the failure
+      ansible.builtin.include_tasks: tasks/check_failure.yml
+      vars:
+        __test_expect_task: Failed message|Manage the pools and volumes
+        __test_expect_msg: safe mode
+        __test_fingerprint_before: "{{ __test_fingerprint }}"
