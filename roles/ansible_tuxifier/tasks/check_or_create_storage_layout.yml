@@ -92,7 +92,7 @@
     ansible_shell_executable: /tmp/namespaced-ansible-shell
 
 - name: Mount the virtual filesystems and python-nest in /tuxifier-sysroot
-  ansible.builtin.include_tasks: mount_tuxifier_sysroot.yml
+  ansible.builtin.include_tasks: mount_virtualfs_and_python_nest_to_tuxifier_sysroot.yml
   vars:
     ansible_shell_executable: /tmp/namespaced-ansible-shell
 
