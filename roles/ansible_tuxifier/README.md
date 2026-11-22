@@ -60,9 +60,12 @@ See: the [dracut-incubator](https://github.com/Geertsky/dracut-incubator) git re
 | `ansible_tuxifier__installdistribution.repo.url`  | str  | URL for the repository. This should be a BaseOS repository.                                                                                                                                                                                                                                                                                                          |
 | `ansible_tuxifier__rootpw`                        | str  | The root password for the installed OS. Should be set in a vault...                                                                                                                                                                                                                                                                                                  |
 > :warning:
-The storage is managed by the [linux-system-roles.storage](https://github.com/linux-system-roles/storage) role in
-`storage_safe_mode: false`. Existing partitions, volume groups and filesystems on the disks specified by `ansible_tuxifier__installdisk` that
-do not match the layout are removed without asking for confirmation, and `ansible_tuxifier__reinstall: true` wipes the disks first!!!
+The storage is managed by the [linux-system-roles.storage](https://github.com/linux-system-roles/storage) role. The role runs in safe mode
+by default ([ansible_tuxifier__safe_mode](#ansible_tuxifier__safe_mode)): the run fails when existing partitions, volume groups or
+filesystems on the disks specified by `ansible_tuxifier__installdisk` do not match the layout, and on a layout that exists already
+nothing is installed. Only disks without any signature are installed without extra options. With `-e ansible_tuxifier__safe_mode=false`
+existing partitions, volume groups and filesystems that do not match the layout are removed without asking for confirmation, and
+`ansible_tuxifier__reinstall: true` (which needs safe mode off) wipes the disks first!!!
 
 `ansible_tuxifier__installdisk` is passed as `storage_pools` to the storage role, so everything that role supports for partition and LVM pools
 can be used. The storage role needs `python3-blivet` and its dependencies in the initramfs; its checks `blivet_available`,
@@ -200,15 +203,41 @@ Below the list of Optional `host_vars`, followed by more extensive explanation a
 | `ansible_tuxifier__strict_selinux`       | bool | Relabel the installed system at its first boot, see [ansible_tuxifier__strict_selinux](#ansible_tuxifier__strict_selinux).                                                               |
 | `ansible_tuxifier__continue_install`     | bool | Continue booting the installed system (`true`) or power off (`false`, default) after the install, see [ansible_tuxifier__continue_install](#ansible_tuxifier__continue_install).         |
 | `ansible_tuxifier__reinstall`            | bool | Wipe the install disks before creating the storage layout. Default `false`.                                                                                                              |
+| `ansible_tuxifier__safe_mode`            | bool | Default `true`: nothing is destroyed and nothing is written to an existing install. Set it to `false` with `-e` to install on an existing layout, see [ansible_tuxifier__safe_mode](#ansible_tuxifier__safe_mode). |
 | `ansible_tuxifier__crypttab_options`     | str  | The options field of the `/etc/crypttab` entries of the LUKS devices. Default `luks`.                                                                                                    |
+
+### ansible_tuxifier__safe_mode
+
+Safe mode is on by default (`true`) and protects what is on the install disks:
+
+- The storage role runs with `storage_safe_mode: true`. When a disk of `ansible_tuxifier__installdisk` holds partitions, volume groups or
+  filesystems that are not part of the layout, the run stops.
+- When the disks have no signature at all (`wipefs` lists nothing), the storage layout is created and the system is installed. An empty disk
+  needs no options.
+- When the layout exists already, the role only reports and writes nothing to `/tuxifier-sysroot`: how far the install is (the first
+  or the second stage is missing, see [Install of the packages](#install-of-the-packages)), whether the kernel of the running initramfs
+  is installed, and whether the distribution in `/tuxifier-sysroot` differs from `ansible_tuxifier__installdistribution`. The report is
+  also written to `/tmp/message`. To install on the existing layout, set safe mode off.
+- `ansible_tuxifier__reinstall: true` stops the run before the disks are touched, unless safe mode is off.
+- `ansible_tuxifier__continue_install: true` fails when safe mode skipped the install and the installed system does not have the kernel of
+  the initramfs. The machine is not powered off then.
+
+Set it to `false` to install on an existing layout, to remove what does not match the layout, or to reinstall. The variable is set in `vars/main.yml`,
+so it can only be overridden with an extra var (a host_var has a lower precedence):
+
+```
+ansible-playbook -e ansible_tuxifier__safe_mode=false ...
+ansible-playbook -e ansible_tuxifier__reinstall=true -e ansible_tuxifier__safe_mode=false ...
+```
 
 ### ansible_tuxifier__reinstall
 
 When `true` (default `false`) the signatures of all disks in `ansible_tuxifier__installdisk` (the disks of the `partition` pools and the whole disks used by other pools) are wiped before the storage is created.
-Without it the layout is only made to match, so re-running the role changes nothing. Meant to be passed on the command line:
+Without it the layout is only made to match, so re-running the role changes nothing. It needs safe mode off, see [ansible_tuxifier__safe_mode](#ansible_tuxifier__safe_mode), and the run
+stops before the first disk is touched when it is on. Meant to be passed on the command line:
 
 ```
-ansible-playbook -e ansible_tuxifier__reinstall=true ...
+ansible-playbook -e ansible_tuxifier__reinstall=true -e ansible_tuxifier__safe_mode=false ...
 ```
 
 ### ansible_tuxifier__crypttab_options
@@ -247,7 +276,8 @@ power off it first installs a `pre-pivot` hook that runs `systemctl poweroff`.
 `ansible_tuxifier__continue_install: true` needs the same kernel version in the freshly installed system as the one running the initramfs.
 For this, the currently active kernel version, the one used to boot the initramfs, is added to the kernel package in the `minimalpackages` list of the `ansible_tuxifier__distribution` var.
 Tuxifier checks that `/boot/vmlinuz-<running kernel>` exists in the installed system. When it does not, the machine is powered off as if
-`ansible_tuxifier__continue_install` was `false`.
+`ansible_tuxifier__continue_install` was `false`. In safe mode (see [ansible_tuxifier__safe_mode](#ansible_tuxifier__safe_mode)) the run fails instead, without a power off,
+when the install was skipped and the correct kernel version is not installed.
 
 This can cause the `geertsky.tuxifier.generate_minimal_install_info` module to fail in resolving the URLs to the `minimalpackages` when the major version of the distribution used to generate the initramfs is not the same as the major version of the distribution that is being installed.
 Additionally, it can be that the kernel version used to generate the initramfs is not the latest available for this distribution. When that happens it means that the installation performed is not the latest available.

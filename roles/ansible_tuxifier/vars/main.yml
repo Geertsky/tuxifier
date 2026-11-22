@@ -85,3 +85,11 @@ ansible_tuxifier__minimal_packages: >-
   {{ [('kernel-' ~ ansible_facts['kernel']) if __continue_install else 'kernel']
      + ansible_tuxifier__minimal_packages_common
      + (ansible_tuxifier__minimal_packages_efi if ansible_tuxifier__efi_booted else ansible_tuxifier__minimal_packages_bios) }}
+
+# Safe mode: nothing is destroyed and nothing is written to /tuxifier-sysroot. It is set here, so that only an extra var
+# (-e ansible_tuxifier__safe_mode=false) can switch it off. __safe_mode is what the tasks use: main.yml sets it to false when
+# the install disks were empty and the storage layout has been created on them.
+ansible_tuxifier__safe_mode: true
+__safe_mode: "{{ ansible_tuxifier__safe_mode | bool }}"  # noqa: var-naming[no-role-prefix]
+# Set by main.yml: no install disk has a signature (wipefs).
+__disks_empty: false  # noqa: var-naming[no-role-prefix]

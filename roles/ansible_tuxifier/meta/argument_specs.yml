@@ -16,6 +16,17 @@ argument_specs:
           - "Wipe the signatures of all disks in O(ansible_tuxifier__installdisk) before the storage layout is created."
           - "By default the layout is only made to match, so re-running the role changes nothing."
           - "Intended to be passed on the command line, for example V(-e ansible_tuxifier__reinstall=true)."
+      ansible_tuxifier__safe_mode:
+        type: bool
+        default: true
+        description:
+          - "Safe mode. The storage role runs with storage_safe_mode, so the run stops when the disks of O(ansible_tuxifier__installdisk)"
+          - "hold partitions, volume groups or filesystems that are not part of the layout."
+          - "On a layout that exists already the role only reports how far the install in /tuxifier-sysroot is, and writes nothing to it."
+          - "When none of the disks has a signature, the layout is created and the system is installed, whatever the value."
+          - "Set it to false to replace an existing layout or to install on it, for example V(-e ansible_tuxifier__safe_mode=false)."
+          - "O(ansible_tuxifier__reinstall) needs it to be false."
+          - "It is set in vars/main.yml, so it can only be overridden on the command line."
       ansible_tuxifier__crypttab_options:
         type: str
         default: luks

@@ -1,16 +1,5 @@
 ---
 
-- name: Record installed kernel version == current kernel version
-  block:
-    - name: Stat vmlinuz
-      ansible.builtin.stat:
-        path: "{{ '/tuxifier-sysroot/boot/vmlinuz-' ~ ansible_facts['kernel'] }}"
-      register: __vmlinuz
-
-    - name: Set_fact ansible_tuxifier__current_version_installed
-      ansible.builtin.set_fact:
-        ansible_tuxifier__current_version_installed: "{{ __vmlinuz.stat.exists }}"
-
 - name: Set root password
   vars:
     ansible_shell_executable: /tmp/namespaced-chrooted-ansible-shell

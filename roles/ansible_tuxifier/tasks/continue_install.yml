@@ -1,5 +1,15 @@
 ---
 
+# Safe mode skipped the install, so there is no installed system to boot. Failing here, before the shutdown hook, leaves the
+# machine running, so that the run can be repeated.
+- name: Stop, safe mode skipped the minimal install and there is no installed system to continue into
+  when: __continue_install and __safe_mode and not ansible_tuxifier__current_version_installed
+  ansible.builtin.fail:
+    msg: >-
+      ansible_tuxifier__continue_install=true needs the installed system, and safe mode skipped the minimal install: the kernel
+      {{ ansible_facts['kernel'] }} is not installed in /tuxifier-sysroot. Run the playbook with -e ansible_tuxifier__safe_mode=false
+      to install.
+
 # Both ways let the initramfs continue its boot with /tmp/ansible-finished. Powering off needs its hook first.
 - name: Shutdown
   when: not __boot_installed_system

@@ -22,9 +22,46 @@
 - name: Set the install distribution vars
   ansible.builtin.include_vars: "{{ ansible_tuxifier__installdistribution['name'] ~ ansible_tuxifier__installdistribution['version'] }}.yml"
 
+# The disks of the partition pools first, then the other disks that are not a partition of one of those.
+- name: Set the install disks
+  ansible.builtin.set_fact:
+    ansible_tuxifier__installdisk_disks: >-
+      {{ __partition_disks + (ansible_tuxifier__installdisk | map(attribute='disks') | flatten | reject('match', __partition_regex) | unique | list) }}
+  vars:
+    __partition_disks: "{{ ansible_tuxifier__installdisk | selectattr('type', 'equalto', 'partition') | map(attribute='disks') | flatten | unique }}"
+    __partition_regex: '({{ __partition_disks | map("regex_escape") | join("|") }})(p?[0-9]+|-part[0-9]+)?$'
+
+# Before anything is written: ansible_tuxifier__reinstall destroys what is on the disks.
+- name: Stop, ansible_tuxifier__reinstall wipes the disks and needs safe mode off
+  when: ansible_tuxifier__reinstall | bool
+  ansible.builtin.assert:
+    that: not __safe_mode
+    fail_msg: >-
+      ansible_tuxifier__reinstall=true wipes the install disks, and safe mode is on. Run the playbook with
+      -e ansible_tuxifier__safe_mode=false to confirm that the disks may be wiped.
+
 - name: Clear install disk
   ansible.builtin.import_tasks: clear_disk.yml
   when: ansible_tuxifier__reinstall | bool
+
+# Safe mode is only switched off by itself for disks that have nothing on them.
+- name: Read the signatures of the install disks
+  when: __safe_mode
+  ansible.builtin.command:
+    argv:
+      - wipefs
+      - --noheadings
+      - --output
+      - TYPE
+      - "{{ item }}"
+  loop: "{{ ansible_tuxifier__installdisk_disks }}"
+  register: __disk_signatures
+  changed_when: false
+
+- name: Set_fact the install disks are empty
+  when: __safe_mode
+  ansible.builtin.set_fact:
+    __disks_empty: "{{ __disk_signatures.results | map(attribute='stdout') | map('trim') | select | list | length == 0 }}"
 
 - name: Deploy namespaced ansible_shell_wrapper
   ansible.builtin.copy:
@@ -41,48 +78,125 @@
 - name: Check/create storage layout
   ansible.builtin.import_tasks: check_or_create_storage_layout.yml
 
+- name: Set_fact safe mode off, the layout was created on empty disks
+  when: __disks_empty | bool
+  ansible.builtin.set_fact:
+    __safe_mode: false
+
 # Everything in the namespace of /tuxifier-sysroot.
-- name: Install into /tuxifier-sysroot
+- name: In the namespace of /tuxifier-sysroot
   vars:
     ansible_shell_executable: /tmp/namespaced-ansible-shell
   block:
-    - name: Prepare chroot
-      ansible.builtin.import_tasks: prepare_chroot.yml
+    - name: Install into /tuxifier-sysroot
+      when: not __safe_mode
+      block:
+        - name: Mount the virtual filesystems and python-nest in /tuxifier-sysroot
+          ansible.builtin.include_tasks: mount_virtualfs_and_python_nest_to_tuxifier_sysroot.yml
 
-    - name: Prepare the storage configuration of the installed system
-      ansible.builtin.import_tasks: prepare_storage_config.yml
+        - name: Prepare chroot
+          ansible.builtin.import_tasks: prepare_chroot.yml
 
-    - name: Update message
-      ansible.builtin.copy:
-        dest: /tmp/message
-        content: Installing...
-        mode: "0644"
-      changed_when: false
+        - name: Prepare the storage configuration of the installed system
+          ansible.builtin.import_tasks: prepare_storage_config.yml
 
-    - name: Minimal Install
-      ansible.builtin.import_tasks: minimal_install.yml
+        - name: Update message
+          ansible.builtin.copy:
+            dest: /tmp/message
+            content: Installing...
+            mode: "0644"
+          changed_when: false
 
-    - name: Post Minimal Install
-      ansible.builtin.import_tasks: post_minimal_install.yml
+        - name: Minimal Install
+          ansible.builtin.import_tasks: minimal_install.yml
 
-    - name: Update message
-      ansible.builtin.copy:
-        dest: /tmp/message
-        content: Installation finished
-        mode: "0644"
-      changed_when: false
+        - name: Post Minimal Install
+          ansible.builtin.import_tasks: post_minimal_install.yml
 
-    - name: Unmount python-nest from the chroot
-      ansible.posix.mount:
-        path: /tuxifier-sysroot/local/conda/envs/python-nest
-        state: unmounted
-      changed_when: false
+    # Safe mode on an existing layout: read what is in /tuxifier-sysroot, write nothing.
+    - name: Inspect /tuxifier-sysroot
+      when: __safe_mode
+      block:
+        - name: Classify the install state of /tuxifier-sysroot
+          ansible.builtin.include_tasks: classify_sysroot.yml
+          vars:
+            sysroot: /tuxifier-sysroot
+            version: "{{ ansible_tuxifier__distribution.version }}"
 
-    - name: Remove /local/conda from the chroot
-      ansible.builtin.file:
-        path: /tuxifier-sysroot/local/conda
-        state: absent
-      changed_when: false
+        - name: Read the os-release of /tuxifier-sysroot
+          ansible.builtin.slurp:
+            src: /tuxifier-sysroot/etc/os-release
+          register: __sysroot_os_release
+          failed_when: false
+
+        - name: Set_fact the distribution in /tuxifier-sysroot
+          ansible.builtin.set_fact:
+            __sysroot_distribution_id: "{{ __os_release | regex_search('(?m)^ID=\"?([^\"\\n]+)', '\\1') | default([''], true) | first }}"
+            __sysroot_distribution_version: "{{ __os_release | regex_search('(?m)^VERSION_ID=\"?([0-9]+)', '\\1') | default([''], true) | first }}"
+          vars:
+            __os_release: "{{ (__sysroot_os_release.content | b64decode) if __sysroot_os_release.content is defined else '' }}"
+
+    # The kernel of the installer is installed in /tuxifier-sysroot, so that it boots into it: see __boot_installed_system.
+    - name: Stat vmlinuz of the running kernel
+      ansible.builtin.stat:
+        path: "{{ '/tuxifier-sysroot/boot/vmlinuz-' ~ ansible_facts['kernel'] }}"
+      register: __vmlinuz
+
+    - name: Set_fact ansible_tuxifier__current_version_installed
+      ansible.builtin.set_fact:
+        ansible_tuxifier__current_version_installed: "{{ __vmlinuz.stat.exists }}"
+
+    - name: Report on /tuxifier-sysroot
+      when: __safe_mode
+      vars:
+        __distribution_differs: >-
+          {{ __sysroot_distribution_id != ansible_tuxifier__installdistribution['name']
+             or __sysroot_distribution_version != (ansible_tuxifier__installdistribution['version'] | string) }}
+        __needs_install: >-
+          {{ __sysroot_state.state != 'COMPLETE' or not ansible_tuxifier__current_version_installed
+             or (__distribution_differs | bool and __sysroot_distribution_id | length > 0) }}
+        __report: >-
+          Safe mode, nothing was written. Install state of /tuxifier-sysroot: {{ __sysroot_state.state }}{{
+          ' (the first stage is missing)' if __sysroot_state.state in ['EMPTY', 'STAGE1_PARTIAL'] else
+          ' (the second stage is missing)' if __sysroot_state.state == 'STAGE1_DONE' else '' }}.
+          The kernel {{ ansible_facts['kernel'] }} is {{ '' if ansible_tuxifier__current_version_installed else 'not ' }}installed.{{
+          (' It holds ' ~ __sysroot_distribution_id ~ ' ' ~ __sysroot_distribution_version ~ ', the distribution to install is '
+           ~ ansible_tuxifier__installdistribution['name'] ~ ' ' ~ ansible_tuxifier__installdistribution['version'] ~ '.')
+          if __distribution_differs | bool and __sysroot_distribution_id | length > 0 else '' }}{{
+          ' Run the playbook with -e ansible_tuxifier__safe_mode=false to install.' if __needs_install | bool else '' }}
+      block:
+        - name: Report the install state
+          ansible.builtin.debug:
+            msg: "{{ __report | trim }}"
+
+        - name: Update message
+          ansible.builtin.copy:
+            dest: /tmp/message
+            content: "{{ __report | trim }}"
+            mode: "0644"
+          changed_when: false
+
+    - name: Finish the install
+      when: not __safe_mode
+      block:
+        - name: Update message
+          ansible.builtin.copy:
+            dest: /tmp/message
+            content: Installation finished
+            mode: "0644"
+          changed_when: false
+
+        - name: Unmount python-nest from the chroot
+          ansible.posix.mount:
+            path: /tuxifier-sysroot/local/conda/envs/python-nest
+            state: unmounted
+          changed_when: false
+
+        - name: Remove /local/conda from the chroot
+          ansible.builtin.file:
+            path: /tuxifier-sysroot/local/conda
+            state: absent
+          changed_when: false
 
     - name: Umount /tuxifier-sysroot
       ansible.builtin.command:

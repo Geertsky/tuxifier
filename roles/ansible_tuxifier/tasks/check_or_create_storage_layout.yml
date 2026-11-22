@@ -67,7 +67,7 @@
   ansible.builtin.include_role:
     name: linux-system-roles.storage
   vars:
-    storage_safe_mode: false
+    storage_safe_mode: "{{ __safe_mode }}"
     storage_skip_checks:
       - blivet_available
       - packages_installed
@@ -89,11 +89,6 @@
       {%- endfor -%}
       {{ ns.disks }}
     storage_volumes: []
-    ansible_shell_executable: /tmp/namespaced-ansible-shell
-
-- name: Mount the virtual filesystems and python-nest in /tuxifier-sysroot
-  ansible.builtin.include_tasks: mount_virtualfs_and_python_nest_to_tuxifier_sysroot.yml
-  vars:
     ansible_shell_executable: /tmp/namespaced-ansible-shell
 
 - name: Update message
