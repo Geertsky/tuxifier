@@ -18,6 +18,8 @@
             name: geertsky.tuxifier.ansible_tuxifier
           vars:
             ansible_tuxifier__continue_install: true
+            # Safe mode would fail on the missing kernel before the packages are resolved.
+            ansible_tuxifier__safe_mode: false
         - name: The role did not fail
           ansible.builtin.set_fact: {__test_failed_task: "", __test_failed_msg: ""}
       rescue:

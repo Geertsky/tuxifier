@@ -73,6 +73,8 @@
             name: geertsky.tuxifier.ansible_tuxifier
           vars:
             ansible_tuxifier__reinstall: false
+            # Safe mode would report only, and not resolve the packages.
+            ansible_tuxifier__safe_mode: false
             ansible_tuxifier__installdistribution:
               name: "{{ __test_distro_name }}"
               version: "{{ __test_distro_version }}"

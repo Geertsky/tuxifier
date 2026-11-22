@@ -64,9 +64,9 @@ qemu-<distro>-<firmware>-<scenario>          the scenarios
 The flow of mode `poweroff` (`ansible_tuxifier__continue_install: false`):
 
 1. `qemu-vm.sh start`: boot the initramfs on the empty disk.
-2. `tests_install.yml -e ansible_tuxifier__reinstall=true`: the role installs; the initramfs powers the VM off.
+2. `tests_install.yml -e ansible_tuxifier__reinstall=true -e ansible_tuxifier__safe_mode=false`: the role installs; the initramfs powers the VM off.
 3. `qemu-vm.sh wait-poweroff`, then `restart` on the same disk.
-4. `tests_install.yml -e ansible_tuxifier__reinstall=false`: the second run must change nothing.
+4. `tests_install.yml -e ansible_tuxifier__reinstall=false -e ansible_tuxifier__safe_mode=false`: the second run must change nothing.
 5. `permissive-first-boot`: add `enforcing=0` to the boot entries of the disk (over nbd, needs sudo).
 6. `boot-disk`: boot the installed system from the disk; `tests_installed.yml` checks mounts, logical volumes, LUKS, RAID and
    (UEFI) the boot entry.
@@ -182,3 +182,6 @@ mounts, and `qemu-nbd` (to edit the boot entries of the target disk). Four paral
 - `continue` fails with a missing kernel: the sysimage does not match the repository; rebuild the sysimage from the same
   repository that `QEMU_REPO_URL` points to.
 - Unix socket paths are limited to 108 bytes; the scripts use short paths under `/tmp` for that reason.
+
+All tests that install pass `-e ansible_tuxifier__safe_mode=false`: without it the role is in safe mode, and on an installed target
+it only reports. Safe mode itself has no test yet.
