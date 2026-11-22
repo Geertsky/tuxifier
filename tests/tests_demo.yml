@@ -10,7 +10,7 @@
   hosts: installer
   gather_facts: false
   vars_files:
-    - vars/qemu_rocky.yml
+    - vars/qemu_distro.yml
   vars:
     ansible_python_interpreter: "{{ '/usr/bin/python3.12' if __test_distro_version == '8' else 'auto_silent' }}"
   tasks:

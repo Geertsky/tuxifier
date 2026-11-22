@@ -6,7 +6,7 @@
   hosts: installer
   gather_facts: false
   vars_files:
-    - vars/qemu_rocky.yml
+    - vars/qemu_distro.yml
     - "vars/qemu_boot_{{ lookup('ansible.builtin.env', 'QEMU_FIRMWARE') | default('bios', true) }}.yml"
     - "vars/qemu_layout_{{ lookup('ansible.builtin.env', 'QEMU_LAYOUT') | default('lvm', true) }}.yml"
   environment: "{{ __test_python_nest_environment }}"

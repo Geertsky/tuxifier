@@ -31,7 +31,7 @@ tests/
   tests_kernel_mismatch.yml  ansible_tuxifier__continue_install with a kernel that is not in the repository
   tests_demo.yml             the demo site of tuxifier-playbook works on the installed system
   tasks/                     shared task files (run_role, verify_*, check_failure, disk_fingerprint, demo_site)
-  vars/                      qemu_rocky.yml (distribution), qemu_boot_<fw>.yml, qemu_layout_<layout>.yml
+  vars/                      qemu_distro.yml (distribution), qemu_boot_<fw>.yml, qemu_layout_<layout>.yml
   scripts/                   the shell scripts below
   unit/                      pytest tests of the module
 ```
@@ -161,7 +161,7 @@ mounts, and `qemu-nbd` (to edit the boot entries of the target disk). Four paral
 
 - A layout: add `tests/vars/qemu_layout_<name>.yml` (copy one), add the name to the factor list in `tox.ini` and to `LAYOUTS` in
   `run-tier.sh`; set `QEMU_EXTRA_DISKS` for the new factor in `tox.ini` if it needs more disks.
-- A distribution: add `roles/ansible_tuxifier/vars/<name><version>.yml`, the entry in `tests/vars/qemu_rocky.yml`
+- A distribution: add `roles/ansible_tuxifier/vars/<name><version>.yml`, the entry in `tests/vars/qemu_distro.yml`
   (`__test_distros`), the url in `mirror-url.sh`, build its sysimage, and add the name to the factor and to `ALL_DISTROS`.
 - A scenario: a `tests_<name>.yml`, a tox environment `qemu-{...}-{bios,uefi}-<name>` (copy `demo`), the name in `run-tier.sh`.
 - A check of the installed system: a task file in `tests/tasks/` included from `tests_installed.yml`.

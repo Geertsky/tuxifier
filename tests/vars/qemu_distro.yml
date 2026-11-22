@@ -1,5 +1,5 @@
 ---
-# Variables shared by the tests that run in the qemu VM of tox env qemu-rocky<N> (see tests/scripts/qemu-vm.sh).
+# Variables shared by the tests that run in the qemu VM of the tox envs qemu-<distro>-... (see tests/scripts/qemu-vm.sh).
 #
 # QEMU_DISTRO     rocky, rhel, almalinux or fedora with the major version, like rocky9 or fedora44 (default rocky9)
 # QEMU_REPO_URL   baseurl of the BaseOS repository to install from; without it the repository of the role is used
