@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: EUPL-1.2
 # Run a tier of the qemu tox envs in parallel, with run-parallel.sh.
 #
-#   run-tier.sh [-n] [-d DISTROS] [-j JOBS] [-l LOGDIR] [-t MINUTES] [-m MIRROR] TIER
+#   run-tier.sh [-h] [-n] [-d DISTROS] [-j JOBS] [-l LOGDIR] [-t MINUTES] [-m MIRROR] TIER
 #
 # TIER:
 #   smoke    every distribution x bios/uefi x the layout lvm x poweroff/continue                  (40 envs)
@@ -11,15 +11,39 @@
 #            keys, selinux, negative and demo on every distribution, distchange, kernelmismatch and safemode on rocky8, rocky9
 #            and rocky10, each on bios and uefi                                                   (338 envs, hours)
 #
+# Options:
+#   -h           print this help and exit; the help is also printed when there are no arguments
+#   -n           only print the envs of the tier, one per line, and check that tox knows them; nothing is run
+#   -d DISTROS   only these distributions, comma separated, like rocky9,rhel9 (default: all ten)
+#   -j JOBS      number of envs that run in parallel; every VM takes 2 GiB of memory and 2 CPUs (default: 4, about 8 GiB)
+#   -l LOGDIR    directory for the log (<env>.log) and result (<env>.result) of every env, and the summary (default: $TMPDIR/tuxifier-tests-logs)
+#   -t MINUTES   timeout per tox env: after this time the env gets an INT, 2 minutes later a kill. It stops a stalled download of
+#                a mirror from hanging the run for ever (default: 40)
+#   -m MIRROR    install from the local mirror at this base url, like http://192.168.122.1 (see mirror-url.sh), unless
+#                QEMU_REPO_URL is set; without -m and QEMU_REPO_URL the online mirrors of the role are used (default: online mirrors)
+# -j, -l, -t and -m are the options of run-parallel.sh. An env takes about 4 minutes.
+#
 # ansible_tuxifier__continue_install=true needs the kernel of the initramfs in the repository of the distribution (see kernelmismatch). The
 # initramfs comes from the sysimage of the distribution, so every distribution needs its sysimage in SYSIMAGE_DIR
 # (rocky ones are created, build the others with sysimage_build.sh and the url of mirror-url.sh).
 #
-# -n           only print the envs, one per line, and check that tox knows them
-# -d DISTROS   only these distributions, comma separated, like rocky9,rhel9
-# The other options are the ones of run-parallel.sh. An env takes about 4 minutes and 2 GiB of memory.
+# Example: run-tier.sh -m http://192.168.122.1 -d rocky9,rhel9 -t 20 smoke
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# The help is the header of this script, rendered: headings bold, options cyan, defaults dim; plain when the output is no terminal.
+usage() {
+    local b= c= d= r=
+    if [[ -t 1 ]]; then b=$'\e[1m' c=$'\e[36m' d=$'\e[2m' r=$'\e[0m'; fi
+    sed -n '/^#   run-tier\.sh/,/^# Example/p' "${BASH_SOURCE[0]}" | sed -e 's/^# \{0,1\}//' |
+        sed -E -e "s/^(TIER:|Options:|Example:)/${b}\1${r}/" \
+            -e "s/^( +)(-[a-z](, -[a-z])?)( |$)/\1${c}\2${r}\4/" \
+            -e "s/\((default: [^)]*)\)/${d}(\1)${r}/" \
+            -e "s/^(run-tier\.sh .*)$/${b}\1${r}/"
+}
+# No arguments, or -h among them (also --help): print the help.
+if [[ $# -eq 0 ]]; then usage >&2; exit 2; fi
+for a in "$@"; do [[ "$a" == -h || "$a" == --help ]] && { usage; exit 0; }; done
 
 ALL_DISTROS=(rocky8 rocky9 rocky10 rhel8 rhel9 rhel10 almalinux9 almalinux10 fedora38 fedora44)
 ROCKY=(rocky8 rocky9 rocky10)
@@ -35,11 +59,12 @@ while getopts "nd:j:l:t:m:" opt; do
         n) LIST_ONLY=1 ;;
         d) IFS=, read -r -a DISTROS <<< "$OPTARG" ;;
         j | l | t | m) PASS+=("-$opt" "$OPTARG") ;;
-        *) sed -n '3,17p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
+        *) usage >&2; exit 2 ;;
     esac
 done
 shift $((OPTIND - 1))
-TIER="${1:?usage: $0 [-n] [-d DISTROS] [-j JOBS] [-l LOGDIR] [-t MINUTES] [-m MIRROR] smoke|layouts|full}"
+[[ $# -ge 1 ]] || { usage >&2; exit 2; }
+TIER="$1"
 
 # Keeps the distributions of the first list that are in the second.
 only_selected() {
