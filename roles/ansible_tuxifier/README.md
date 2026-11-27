@@ -13,20 +13,17 @@ python-nest environment in the chroot with the macros of `ansible_tuxifier__rpm_
 
 ### Roles
 The role [linux-system-roles.storage](https://github.com/linux-system-roles/storage) has to be installed as a role (not as the `fedora.linux_system_roles` collection),
-from the `main` branch. The `requirements.yml` in the root of this repository does that:
+version 1.23.0 or newer. The `requirements.yml` in the root of this repository installs version 1.23.0:
 ```
 ansible-galaxy role install -r requirements.yml
 ```
 This installs `linux-system-roles.storage` in the first directory of the `roles_path` (by default `~/.ansible/roles`), add `-p <dir>` to choose another one.
 Alternatively use a git checkout in the `roles_path`
-(for example `git clone https://github.com/linux-system-roles/storage ~/.ansible/roles/linux-system-roles.storage`). It is not a collection,
+(for example `git clone --branch 1.23.0 https://github.com/linux-system-roles/storage ~/.ansible/roles/linux-system-roles.storage`). It is not a collection,
 so it can not be listed in the `dependencies` of `galaxy.yml` (`ansible-galaxy collection build` rejects a role name there); `galaxy.yml` names it in a comment and points to `requirements.yml`.
 
 >[!IMPORTANT]
->The version matters. `tuxifier` needs the `main` branch of the role, at commit `919b193` or newer, and not the latest release (1.22.1) that `ansible-galaxy role install` fetches.
->The release lacks the `storage_destroy_partition_device` variable and the handling of a partition that is planned but not created yet.
->Without them the storage step fails on a fresh disk with `device is not in the tree`.
->The role mounts the volumes parent first (`/` before `/boot` before `/boot/efi`) from commit `2204524`, which tuxifier relies on to mount the installed system below `/tuxifier-sysroot`, and from commit `919b193` it mounts an `efi` volume as `vfat`, so the EFI system partition is mounted and gets its fstab entry from the storage role.
+>The version matters. `tuxifier` needs release `1.23.0` or newer of the role.
 >If the checkout is linked or bind mounted into the `roles_path`, check that the link is still there after a reboot.
 
 ## Supported distributions

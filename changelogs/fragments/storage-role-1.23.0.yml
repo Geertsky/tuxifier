@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - >-
+    ansible_tuxifier - the role ``linux-system-roles.storage`` is required in version 1.23.0 or newer, and
+    ``requirements.yml`` installs version 1.23.0 instead of the ``main`` branch.
