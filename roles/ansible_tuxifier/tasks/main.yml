@@ -207,7 +207,7 @@
           - /tuxifier-sysroot
       changed_when: false
 
-- name: Umount /root/namespacesi/tuxifier-sysroot
+- name: Umount /root/namespaces/tuxifier-sysroot
   ansible.posix.mount:
     path: /root/namespaces/tuxifier-sysroot
     state: unmounted
