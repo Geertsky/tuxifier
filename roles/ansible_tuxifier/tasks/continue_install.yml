@@ -10,6 +10,16 @@
       {{ ansible_facts['kernel'] }} is not installed in /tuxifier-sysroot. Run the playbook with -e ansible_tuxifier__safe_mode=false
       to install.
 
+# Relabels what the role has changed, just before the pivot (and before the shutdown hook below). Without the list that the role makes it
+# does nothing. Not in safe mode: it writes to the installed system.
+- name: Install the relabel hook
+  when: (ansible_tuxifier__strict_selinux | default(false) | bool) and not __safe_mode
+  ansible.builtin.copy:
+    src: 49-tuxifier-relabel.sh
+    dest: /usr/lib/dracut/hooks/pre-pivot/49-tuxifier-relabel.sh
+    mode: "0755"
+  changed_when: false
+
 # Both ways let the initramfs continue its boot with /tmp/ansible-finished. Powering off needs its hook first.
 - name: Shutdown
   when: not __boot_installed_system

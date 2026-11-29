@@ -91,6 +91,10 @@
     - name: Install into /tuxifier-sysroot
       when: not __safe_mode
       block:
+        - name: Start the list of the files to relabel before the pivot
+          when: ansible_tuxifier__strict_selinux | default(false) | bool
+          ansible.builtin.include_tasks: relabel_start.yml
+
         - name: Mount the virtual filesystems and python-nest in /tuxifier-sysroot
           ansible.builtin.include_tasks: mount_virtualfs_and_python_nest_to_tuxifier_sysroot.yml
 
@@ -99,6 +103,10 @@
 
         - name: Prepare the storage configuration of the installed system
           ansible.builtin.import_tasks: prepare_storage_config.yml
+
+        - name: Key moment of the list of the files to relabel
+          when: ansible_tuxifier__strict_selinux | default(false) | bool
+          ansible.builtin.include_tasks: relabel_collect.yml
 
         - name: Update message
           ansible.builtin.copy:
@@ -112,6 +120,10 @@
 
         - name: Post Minimal Install
           ansible.builtin.import_tasks: post_minimal_install.yml
+
+        - name: Key moment of the list of the files to relabel
+          when: ansible_tuxifier__strict_selinux | default(false) | bool
+          ansible.builtin.include_tasks: relabel_collect.yml
 
     # Safe mode on an existing layout: read what is in /tuxifier-sysroot, write nothing.
     - name: Inspect /tuxifier-sysroot

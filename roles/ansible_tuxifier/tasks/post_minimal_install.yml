@@ -21,7 +21,6 @@
         stdin: "root:{{ ansible_tuxifier__rootpw }}"
       when: __root_shadow.stdout.split(':')[1] is match('^[!*]*$')
       no_log: true
-      notify: Relabel sysroot
 
 - name: Read authorized_keys from initrd
   ansible.builtin.slurp:
@@ -34,14 +33,12 @@
     ansible_python_interpreter: "{{ python_interpreter }}"
   block:
     - name: Create .ssh dir
-      notify: Relabel sysroot
       ansible.builtin.file:
         path: /root/.ssh/
         state: directory
         mode: "0700"
 
     - name: Write authorized_keys
-      notify: Relabel sysroot
       ansible.builtin.lineinfile:
         path: /root/.ssh/authorized_keys
         line: "{{ item }}"
@@ -67,7 +64,6 @@
       ansible.builtin.systemd:
         name: atd
         enabled: true
-      notify: Relabel sysroot
 
     - name: List the queued at jobs
       ansible.builtin.command:
@@ -83,7 +79,6 @@
           - at
           - now
         stdin: "until dnf install -y python3.12; do sleep 10; done"
-      notify: Relabel sysroot
 
 # The first partition pool with a volume at /boot, or else at /boot/efi.
 - name: Set_fact __boot_disk
@@ -144,7 +139,6 @@
           - --recheck
           - "{{ __boot_disk }}"
       when: __grub_bios_installed.rc == 3
-      notify: Relabel sysroot
 
 - name: Install grub2 at efi
   when: ansible_tuxifier__efi_booted
@@ -260,7 +254,6 @@
     ansible_python_interpreter: "{{ python_interpreter }}"
 
 - name: Install grub config when it differs
-  notify: Relabel sysroot
   ansible.builtin.copy:
     src: /tuxifier-sysroot/tmp/grub.cfg
     dest: "/tuxifier-sysroot{{ __grub_cfg_path }}"
@@ -284,13 +277,9 @@
   register: __etc_ssh
 
 - name: Install ssh host keys
-  notify: Relabel sysroot
   ansible.builtin.copy:
     src: "{{ item }}"
     dest: /tuxifier-sysroot/etc/ssh/
     remote_src: true
     mode: "{{ '0644' if item.endswith('.pub') else '0600' }}"
   loop: "{{ __etc_ssh.files | map(attribute='path') | list }}"
-
-- name: Relabel /tuxifier-sysroot when something changed
-  ansible.builtin.meta: flush_handlers

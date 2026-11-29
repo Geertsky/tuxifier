@@ -23,7 +23,6 @@
 
 - name: Write the crypttab of the installed system
   when: __luks_ids | length > 0
-  notify: Relabel sysroot
   ansible.builtin.copy:
     dest: /tuxifier-sysroot/etc/crypttab
     content: |
@@ -36,7 +35,6 @@
 
 - name: Write the mdadm.conf of the installed system
   when: __md_names | length > 0
-  notify: Relabel sysroot
   ansible.builtin.copy:
     dest: /tuxifier-sysroot/etc/mdadm.conf
     content: |

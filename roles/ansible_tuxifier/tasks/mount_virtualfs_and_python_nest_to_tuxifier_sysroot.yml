@@ -4,7 +4,6 @@
 # Included with ansible_shell_executable: /tmp/namespaced-ansible-shell, so that the mounts end up in the namespace of
 # /tuxifier-sysroot.
 - name: Mkdirs /dev /sys and /proc
-  notify: Relabel sysroot
   ansible.builtin.file:
     path: "/tuxifier-sysroot{{ item }}"
     state: directory

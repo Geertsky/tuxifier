@@ -126,12 +126,15 @@
 
     - name: Install the glibc packages and what they need  # noqa: no-changed-when
       when: __stage1_missing_urls | length > 0
-      notify: Relabel sysroot
       ansible.builtin.command:
         argv: "{{ [ansible_tuxifier__rpm_bin, '--root', '/tuxifier-sysroot'] + ansible_tuxifier__rpm_define_args + ['--install'] + __stage1_missing_urls }}"
 
 # The rpm commands in the chroot read their macros from here, without them they look for the database in the python-nest prefix.
 # Removed at the end of this file.
+- name: Key moment of the list of the files to relabel
+  when: ansible_tuxifier__strict_selinux | default(false) | bool
+  ansible.builtin.include_tasks: relabel_collect.yml
+
 - name: Write the rpm macros for the rpm commands in the chroot
   ansible.builtin.copy:
     dest: /tuxifier-sysroot/root/.rpmmacros
@@ -202,13 +205,16 @@
 # version 8. It runs in the chroot, which is why it has no --root.
 - name: Install the missing rpms  # noqa: no-changed-when
   when: __missing_urls | length > 0
-  notify: Relabel sysroot
   ansible.builtin.command:
     argv: "{{ [('/usr/bin/rpm' if __sysroot_bdb else ansible_tuxifier__rpm_bin), '--install'] + __missing_urls }}"
   delegate_to: "{{ __chroot_host }}"
   vars:
     ansible_shell_executable: /tmp/namespaced-chrooted-ansible-shell
     ansible_python_interpreter: "{{ python_interpreter }}"
+
+- name: Key moment of the list of the files to relabel
+  when: ansible_tuxifier__strict_selinux | default(false) | bool
+  ansible.builtin.include_tasks: relabel_collect.yml
 
 - name: Classify the install state again
   ansible.builtin.include_tasks: classify_sysroot.yml
@@ -255,7 +261,6 @@
         mode: "0755"
 
     - name: Import the database  # noqa: no-changed-when
-      notify: Relabel sysroot
       ansible.builtin.shell:
         cmd: /usr/bin/rpmdb --importdb < /var/tmp/tuxifier-rpmdb.export
         executable: /bin/sh
@@ -320,3 +325,7 @@
     path: /tuxifier-sysroot/root/.rpmmacros
     state: absent
   changed_when: false
+
+- name: Key moment of the list of the files to relabel
+  when: ansible_tuxifier__strict_selinux | default(false) | bool
+  ansible.builtin.include_tasks: relabel_collect.yml

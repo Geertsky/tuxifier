@@ -1,0 +1,8 @@
+---
+breaking_changes:
+  - >-
+    ansible_tuxifier - ``ansible_tuxifier__strict_selinux`` relabels what the role changes right before the pivot,
+    instead of the whole installed system at its first boot. It needs an initramfs built without the dracut module
+    ``selinux`` (``dracut -o selinux``).
+minor_changes:
+  - ansible_tuxifier - new variable ``ansible_tuxifier__serelabel_excludes``, the paths that are not relabeled.

@@ -1,0 +1,13 @@
+---
+
+# The time of the target at which this run starts. relabel_collect.yml only collects what has changed after it, so what has changed between
+# runs (also when a run was interrupted) is not relabeled.
+- name: Read the time of the target
+  ansible.builtin.command:
+    argv: [date, +%s]
+  register: __relabel_date
+  changed_when: false
+
+- name: Set_fact the start of this run
+  ansible.builtin.set_fact:
+    __relabel_since: "{{ __relabel_date.stdout | trim }}"

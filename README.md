@@ -59,7 +59,7 @@ ansible_tuxifier__installdistribution:
   version: "9"
 
 ansible_tuxifier__rootpw: rootpw        # keep this in an Ansible Vault
-ansible_tuxifier__strict_selinux: true  # relabel the installed system at its first boot
+ansible_tuxifier__strict_selinux: true  # relabel what tuxifier changes in the installed system, before the pivot
 storage_disklabel_type: gpt
 ansible_tuxifier__installdisk_boot_disk: /dev/vda   # there is no /boot volume to take the boot disk from
 ansible_tuxifier__installdisk:

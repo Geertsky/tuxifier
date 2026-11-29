@@ -8,7 +8,6 @@
   changed_when: false
 
 - name: Create /etc
-  notify: Relabel sysroot
   ansible.builtin.file:
     path: /tuxifier-sysroot/etc
     state: directory
@@ -22,7 +21,6 @@
   register: __fstab
 
 - name: Write the fstab of the installed system
-  notify: Relabel sysroot
   ansible.builtin.copy:
     dest: /tuxifier-sysroot/etc/fstab
     content: "{{ __fstab.content | b64decode | regex_replace('(?m)^(\\S+\\s+)/tuxifier-sysroot/?(\\S*)', '\\1/\\2') }}"
@@ -34,7 +32,6 @@
   register: __etc_resolv_conf
 
 - name: Copy resolv.conf to chroot
-  notify: Relabel sysroot
   when: not __etc_resolv_conf.stat.exists
   ansible.builtin.copy:
     remote_src: true

@@ -1,0 +1,92 @@
+---
+
+# A key moment of the install: appends the files that have changed since the previous key moment (or the start of the run, relabel_start.yml)
+# to /tuxifier-sysroot/.tuxifier-relabel, one path per line, as the installed system sees them. The hook of the initramfs relabels them
+# (files/49-tuxifier-relabel.sh), which also skips what the excluded paths exclude here: the virtual filesystems, python-nest, the EFI system partition and /run. A run that is
+# interrupted leaves what it has collected until its last key moment.
+- name: Read the time of the target
+  ansible.builtin.command:
+    argv: [date, +%s]
+  register: __relabel_date
+  changed_when: false
+
+# What is searched: the installed system is listed again at every key moment, it did not exist yet at the start. Not all of it, because
+# python-nest alone has 17000 files: the directories are searched with everything below them, the top of the installed system and the
+# parents of the excluded paths only for the entries in them. The excluded paths are not searched.
+- name: List the top of the installed system
+  ansible.builtin.find:
+    paths: /tuxifier-sysroot
+    recurse: false
+    hidden: true
+    file_type: directory
+  register: __relabel_top
+
+- name: List the parents of the excluded paths
+  ansible.builtin.find:
+    paths: "{{ item }}"
+    recurse: false
+    hidden: true
+    file_type: directory
+  loop: "{{ __relabel_parent_dirs }}"
+  register: __relabel_below
+  vars:
+    __relabel_parent_dirs: "{{ ansible_tuxifier__serelabel_excludes | map('regex_replace', '^', '/tuxifier-sysroot') | map('dirname') | unique | difference(['/tuxifier-sysroot']) | list }}"
+
+- name: Set_fact the paths that the key moments search
+  ansible.builtin.set_fact:
+    __relabel_shallow: "{{ ['/tuxifier-sysroot'] + __relabel_parents }}"
+    __relabel_paths: >-
+      {{ ((__relabel_top.files + __relabel_below.results | map(attribute='files') | flatten) | map(attribute='path')
+          | reject('in', __relabel_excluded + __relabel_parents) | list) }}
+  vars:
+    __relabel_excluded: "{{ ansible_tuxifier__serelabel_excludes | map('regex_replace', '^', '/tuxifier-sysroot') | list }}"
+    __relabel_parents: "{{ __relabel_excluded | map('dirname') | unique | difference(['/tuxifier-sysroot']) | list }}"
+
+# The age is counted back from now, with a margin of 2 seconds.
+- name: Find the files that have changed
+  ansible.builtin.find:
+    paths: "{{ __relabel_paths }}"
+    recurse: true
+    hidden: true
+    file_type: any
+    age: "-{{ (__relabel_date.stdout | trim | int) - (__relabel_since | int) + 2 }}s"
+    age_stamp: ctime
+  register: __relabel_changed
+
+# The entries of the top of the installed system and of the parents of the excluded paths, with no files below the directories.
+- name: Find the entries that have changed at the top
+  ansible.builtin.find:
+    paths: "{{ __relabel_shallow }}"
+    recurse: false
+    hidden: true
+    file_type: any
+    age: "-{{ (__relabel_date.stdout | trim | int) - (__relabel_since | int) + 2 }}s"
+    age_stamp: ctime
+  register: __relabel_changed_top
+
+- name: Stat the list
+  ansible.builtin.stat:
+    path: /tuxifier-sysroot/.tuxifier-relabel
+  register: __relabel_list
+
+- name: Read the list
+  when: __relabel_list.stat.exists
+  ansible.builtin.slurp:
+    src: /tuxifier-sysroot/.tuxifier-relabel
+  register: __relabel_current
+
+- name: Append the changed files to the list
+  when: (__relabel_changed.files + __relabel_changed_top.files) | length > 0
+  ansible.builtin.copy:
+    dest: /tuxifier-sysroot/.tuxifier-relabel
+    content: "{{ (__relabel_old + __relabel_new) | unique | join('\n') }}\n"
+    mode: "0600"
+  vars:
+    __relabel_old: "{{ (__relabel_current.content | b64decode).splitlines() if __relabel_list.stat.exists else [] }}"
+    __relabel_new: "{{ ['/'] + ((__relabel_changed.files + __relabel_changed_top.files) | map(attribute='path') | map('regex_replace', '^/tuxifier-sysroot', '') | list) }}"
+  changed_when: false
+
+# The next key moment starts where this one has read the time.
+- name: Set_fact the time of this key moment
+  ansible.builtin.set_fact:
+    __relabel_since: "{{ __relabel_date.stdout | trim }}"

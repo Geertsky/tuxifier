@@ -4,3 +4,4 @@ ansible_tuxifier__continue_install: false
 ansible_tuxifier__root_authorized_keys: []
 ansible_tuxifier__reinstall: false # When true, wipe the signatures of all ansible_tuxifier__installdisk disks before the storage layout is created
 ansible_tuxifier__crypttab_options: luks # The options field of the crypttab entries. The key field is always none: the passphrase is asked at boot
+ansible_tuxifier__serelabel_excludes: [/proc, /sys, /dev, /local/conda, /boot/efi, /run] # Paths in the installed system that strict_selinux does not collect for the relabel: what is mounted there during the install, the EFI system partition (vfat has no labels) and /run (a tmpfs at boot)

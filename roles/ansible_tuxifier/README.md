@@ -197,7 +197,8 @@ Below the list of Optional `host_vars`, followed by more extensive explanation a
 | Variable                                 | Type | Description                                                                                                                                                                              |
 |------------------------------------------|------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `ansible_tuxifier__root_authorized_keys` | list | A list of ssh pub keys to be added to the `authorized_keys` file of the root user. This list is added to the list off ssh keys of [dracut-sshd](https://github.com/gsauthof/dracut-sshd) |
-| `ansible_tuxifier__strict_selinux`       | bool | Relabel the installed system at its first boot, see [ansible_tuxifier__strict_selinux](#ansible_tuxifier__strict_selinux).                                                               |
+| `ansible_tuxifier__strict_selinux`       | bool | Relabel what tuxifier changes in the installed system before the pivot, see [ansible_tuxifier__strict_selinux](#ansible_tuxifier__strict_selinux).                                                               |
+| `ansible_tuxifier__serelabel_excludes`   | list | Paths that `ansible_tuxifier__strict_selinux` does not collect for the relabel. Default `/proc`, `/sys`, `/dev`, `/local/conda`, `/boot/efi`, `/run`. |
 | `ansible_tuxifier__continue_install`     | bool | Continue booting the installed system (`true`) or power off (`false`, default) after the install, see [ansible_tuxifier__continue_install](#ansible_tuxifier__continue_install).         |
 | `ansible_tuxifier__reinstall`            | bool | Wipe the install disks before creating the storage layout. Default `false`.                                                                                                              |
 | `ansible_tuxifier__safe_mode`            | bool | Default `true`: nothing is destroyed and nothing is written to an existing install. Set it to `false` with `-e` to install on an existing layout, see [ansible_tuxifier__safe_mode](#ansible_tuxifier__safe_mode). |
@@ -253,13 +254,28 @@ ansible_tuxifier__root_authorized_keys:
 ```
 
 ### ansible_tuxifier__strict_selinux
-`ansible_tuxifier__strict_selinux: true` makes tuxifier relabel the installed system at its first boot: everything tuxifier writes to `/tuxifier-sysroot` notifies
-the `Relabel sysroot` handler, which runs `fixfiles -F onboot` in the chroot. It does not enable or disable SELinux; that is up to the
-installed packages (`selinux-policy-targeted`) and their configuration.
-The relabel is skipped when `ansible_tuxifier__continue_install` is `true`.
+`ansible_tuxifier__strict_selinux: true` makes tuxifier give the files that it changes in the installed system their SELinux label, right before the
+initramfs pivots (or powers off): the files that tuxifier writes, and what the packages and their scriptlets write, would otherwise be `unlabeled_t`, and
+an installed system with unlabeled files does not boot properly. It does not enable or disable SELinux; that is up to the installed packages
+(`selinux-policy-targeted`) and their configuration. It does nothing in safe mode.
 
-Depending on the distribution, it might be required to have the first boot in a `selinux` `permissive` mode. Tuxifier does not set
-this: add `enforcing=0` to the kernel arguments of grub yourself if needed.
+How it works: at the start of a run tuxifier takes the time of the target (`relabel_start.yml`). At key moments of the install (after the preparation of the
+chroot, after the first and the second stage of the install of the packages, at the end of the minimal install and after the post install) it searches
+`/tuxifier-sysroot` with `ansible.builtin.find` for the files whose ctime is newer than the previous key moment, and appends them to the list
+`/.tuxifier-relabel` there, one per line (`relabel_collect.yml`). The dracut hook `49-tuxifier-relabel.sh` (`files/`), which tuxifier installs in the
+initramfs, runs `setfiles -F` with the `file_contexts` of the installed system on the files in the list, without the virtual filesystems and
+the python-nest mount and the EFI system partition (`/sys`, `/dev`, `/proc`, `/local/conda`, `/boot/efi` (vfat has no labels) and `/run`), and then removes the list. The initramfs is built without the dracut module `selinux`, so
+it does not load the policy of the installed system (`50-selinux-loadpolicy.sh`): nothing restricts the relabel (the kernel domain of the initramfs is not
+allowed to do what it needs on every distribution once a policy is loaded), and the systemd of the installed system loads the policy at its first boot. The
+behaviour follows from that:
+
+- Only what the run itself changes is relabeled. Files that were already there keep their label, right or wrong, and so does a file that someone placed between two runs.
+- A run that is interrupted leaves the list as far as its last key moment, and the next run adds its own changes. What the interrupted run changed after its
+  last key moment is not in the list and stays unlabeled.
+- It works for both values of `ansible_tuxifier__continue_install`: there is no relabel at the first boot, so no extra reboot.
+- The list is removed when the hook is done; a file that could not be relabeled is reported by the hook and not tried again.
+
+A failure of the hook does not stop the boot.
 
 ### ansible_tuxifier__continue_install
 With the `ansible_tuxifier__continue_install` host_var (default `false`) we can control what should happen after the minimal install is finished.<br>
@@ -353,7 +369,7 @@ ansible_tuxifier__installdistribution:
 ansible_tuxifier__root_authorized_keys:
   - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOm4c78woS/1JU/A+jeAuKjuThZSH7qUbzuS+ldogq2v geert@clt-mgt05'
 
-ansible_tuxifier__strict_selinux: true # Touches /.autorelabel
+ansible_tuxifier__strict_selinux: true # Relabel what tuxifier changes, before the pivot
 
 ansible_tuxifier__continue_install: false # When true, then it needs kernel version == installed kernel version. This is forced by tuxifier.
 
