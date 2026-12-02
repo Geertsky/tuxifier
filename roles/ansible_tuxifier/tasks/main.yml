@@ -91,10 +91,6 @@
     - name: Install into /tuxifier-sysroot
       when: not __safe_mode
       block:
-        - name: Start the list of the files to relabel before the pivot
-          when: ansible_tuxifier__strict_selinux | default(false) | bool
-          ansible.builtin.include_tasks: relabel_start.yml
-
         - name: Mount the virtual filesystems and python-nest in /tuxifier-sysroot
           ansible.builtin.include_tasks: mount_virtualfs_and_python_nest_to_tuxifier_sysroot.yml
 
@@ -103,10 +99,6 @@
 
         - name: Prepare the storage configuration of the installed system
           ansible.builtin.import_tasks: prepare_storage_config.yml
-
-        - name: Key moment of the list of the files to relabel
-          when: ansible_tuxifier__strict_selinux | default(false) | bool
-          ansible.builtin.include_tasks: relabel_collect.yml
 
         - name: Update message
           ansible.builtin.copy:
@@ -121,9 +113,26 @@
         - name: Post Minimal Install
           ansible.builtin.import_tasks: post_minimal_install.yml
 
-        - name: Key moment of the list of the files to relabel
+        # Trial: replaces the pre-pivot hook. This is the last change of the role in the installed system.
+        - name: Relabel the installed system
           when: ansible_tuxifier__strict_selinux | default(false) | bool
-          ansible.builtin.include_tasks: relabel_collect.yml
+          block:
+            - name: Restore the SELinux contexts of the installed system
+              geertsky.tuxifier.serestorecon:
+                path: /
+                recurse: true
+                context: full
+                require_selinux_enabled: false
+                exclude_paths: "{{ ansible_tuxifier__serelabel_excludes }}"
+              register: __serestorecon
+              delegate_to: "{{ __chroot_host }}"
+              vars:
+                ansible_shell_executable: /tmp/namespaced-chrooted-ansible-shell
+                ansible_python_interpreter: "{{ python_interpreter }}"
+
+            - name: Report the number of relabeled paths
+              ansible.builtin.debug:
+                msg: "{{ __serestorecon.changed_paths | length }} paths relabeled"
 
     # Safe mode on an existing layout: read what is in /tuxifier-sysroot, write nothing.
     - name: Inspect /tuxifier-sysroot
@@ -221,15 +230,12 @@
 
 - name: Umount /root/namespaces/tuxifier-sysroot
   ansible.posix.mount:
-    path: /root/namespaces/tuxifier-sysroot
+    path: "{{ item }}"
     state: unmounted
   changed_when: false
-
-- name: Umount /root/namespaces
-  ansible.posix.mount:
-    path: /root/namespaces
-    state: unmounted
-  changed_when: false
+  loop:
+    - /root/namespaces/tuxifier-sysroot
+    - /root/namespaces
 
 - name: Continue install
   ansible.builtin.import_tasks: continue_install.yml

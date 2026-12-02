@@ -131,10 +131,6 @@
 
 # The rpm commands in the chroot read their macros from here, without them they look for the database in the python-nest prefix.
 # Removed at the end of this file.
-- name: Key moment of the list of the files to relabel
-  when: ansible_tuxifier__strict_selinux | default(false) | bool
-  ansible.builtin.include_tasks: relabel_collect.yml
-
 - name: Write the rpm macros for the rpm commands in the chroot
   ansible.builtin.copy:
     dest: /tuxifier-sysroot/root/.rpmmacros
@@ -211,10 +207,6 @@
   vars:
     ansible_shell_executable: /tmp/namespaced-chrooted-ansible-shell
     ansible_python_interpreter: "{{ python_interpreter }}"
-
-- name: Key moment of the list of the files to relabel
-  when: ansible_tuxifier__strict_selinux | default(false) | bool
-  ansible.builtin.include_tasks: relabel_collect.yml
 
 - name: Classify the install state again
   ansible.builtin.include_tasks: classify_sysroot.yml
@@ -325,7 +317,3 @@
     path: /tuxifier-sysroot/root/.rpmmacros
     state: absent
   changed_when: false
-
-- name: Key moment of the list of the files to relabel
-  when: ansible_tuxifier__strict_selinux | default(false) | bool
-  ansible.builtin.include_tasks: relabel_collect.yml

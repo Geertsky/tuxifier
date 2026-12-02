@@ -140,6 +140,11 @@
           - "{{ __boot_disk }}"
       when: __grub_bios_installed.rc == 3
 
+    - name: Remove /boot/efi from bios installs
+      ansible.builtin.file:
+        path: /tuxifier-sysroot/boot/efi
+        state: absent
+
 - name: Install grub2 at efi
   when: ansible_tuxifier__efi_booted
   block:
