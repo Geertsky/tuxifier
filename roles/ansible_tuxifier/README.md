@@ -5,7 +5,7 @@ Description: Partition and install a server from the initramfs built with dracut
 ## Dependencies
 
 ### ansible-core
-ansible-core 2.15 or newer.
+ansible-core 2.19 or newer, because the module `serestorecon` uses the module utils of `community.general` 13.0.0 or newer.
 
 The role does not use `package_facts` to read the packages of an already installed system: up to ansible-core 2.20 the rpm backend of that module uses
 the rpm python bindings, which look for the database in the python-nest prefix and can not be given the rpm macros. The role runs `rpm -qa` of the

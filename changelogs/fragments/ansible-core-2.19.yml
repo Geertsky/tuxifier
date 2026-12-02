@@ -1,0 +1,6 @@
+---
+breaking_changes:
+  - >-
+    The collection needs ansible-core 2.19 or newer (``requires_ansible`` and ``min_ansible_version``, was 2.15) and
+    ``community.general`` 13.0.0 or newer (was 1.3.0), because the module ``serestorecon`` uses the module utils of
+    ``community.general``.

@@ -36,7 +36,7 @@ The role uses `generate_minimal_install_info` to find the packages to install, a
 
 ## Requirements
 
-* ansible-core 2.15 or newer (`requires_ansible` in [meta/runtime.yml](meta/runtime.yml)), and the collections `community.general` and `ansible.posix`. The collections are installed with this collection.
+* ansible-core 2.19 or newer (`requires_ansible` in [meta/runtime.yml](meta/runtime.yml)), and the collections `community.general` and `ansible.posix`. The collections are installed with this collection. `serestorecon` needs `community.general` 13.0.0 or newer.
 * The role [linux-system-roles.storage](https://github.com/linux-system-roles/storage), release 1.23.0 or newer.
 * The Python `dnf` module (`python3-dnf`) for `/usr/bin/python3` on the Ansible controller: `generate_minimal_install_info` is delegated to `localhost`, so the controller has to be an RPM based distribution.
 * The machine to install has to boot an initramfs built with [dracut-incubator](https://github.com/Geertsky/dracut-incubator).

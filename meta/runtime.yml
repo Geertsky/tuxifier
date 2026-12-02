@@ -1,4 +1,4 @@
 ---
-# The role uses only old builtin modules and filters; the packages of the installed system are read with rpm -qa and not with
-# package_facts, whose rpm backend needs 2.21 in the chroot of python-nest. Older than 2.15 is not covered.
-requires_ansible: '>=2.15.0'
+# The packages of the installed system are read with rpm -qa and not with package_facts, whose rpm backend needs 2.21 in the chroot
+# of python-nest. The module serestorecon uses the module utils of community.general 14.1.0, which needs 2.19. Older than 2.19 is not covered.
+requires_ansible: '>=2.19.0'
