@@ -37,6 +37,6 @@ ansible_tuxifier__continue_install: false
 __test_with_extra_key: "{{ lookup('ansible.builtin.env', 'QEMU_EXTRA_KEY') | length > 0 }}"
 __test_extra_key_pub: "{{ lookup('ansible.builtin.env', 'TUXIFIER_TEST_DIR') | default(lookup('ansible.builtin.env', 'HOME') ~ '/.cache/tuxifier-tests', true) }}/id_ed25519_extra.pub"
 ansible_tuxifier__root_authorized_keys: "{{ [lookup('ansible.builtin.file', __test_extra_key_pub) | trim] if __test_with_extra_key else [] }}"
-# Relabels what the role changes, before the pivot; without it sshd can not read the authorized_keys.
+# Relabels the installed system at the end of the install; without it sshd can not read the authorized_keys.
 ansible_tuxifier__strict_selinux: true
 storage_disklabel_type: gpt

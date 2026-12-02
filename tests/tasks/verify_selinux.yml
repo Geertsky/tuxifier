@@ -7,15 +7,9 @@
   register: __test_label
   changed_when: false
 
-- name: Stat the list of the files that are relabeled before the pivot
-  ansible.builtin.stat:
-    path: /.tuxifier-relabel
-  register: __test_stamp
-
 - name: Check the labels
   ansible.builtin.assert:
     that:
       - (__test_label.stdout is search('etc_t')) == (__test_expect_labeled | bool)
       - (__test_label.stdout is search('unlabeled_t')) != (__test_expect_labeled | bool)
-      - not __test_stamp.stat.exists
     fail_msg: "ansible_tuxifier__strict_selinux: expected labeled {{ __test_expect_labeled }}, got {{ __test_label.stdout }}"
