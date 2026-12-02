@@ -2,8 +2,7 @@
 # Input: __test_expect_labeled, whether the files that the role wrote have a label after the first boot (ansible_tuxifier__strict_selinux true).
 # The files that come from rpm packages, like /etc/passwd, have their label in either case; the fstab is written by the role.
 - name: Read the label of the fstab
-  ansible.builtin.command:
-    argv: [ls, -Z, /etc/fstab]
+  ansible.builtin.raw: ls -Z /etc/fstab
   register: __test_label
   changed_when: false
 
