@@ -1,3 +1,0 @@
----
-minor_changes:
-  - ansible_tuxifier - the python3.12 install job of version 8 touches ``/tmp/python_install_done`` when it has finished, and is queued without looking at the at queue.
