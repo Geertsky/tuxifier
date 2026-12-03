@@ -47,31 +47,23 @@
         owner: root
       loop: "{{ ((__authorized_keys['content'] | b64decode).splitlines() + ansible_tuxifier__root_authorized_keys) | select | unique }}"
 
-# Version 8 has no python3.12 (its python3 is 3.6, too old for the ansible modules), which the playbook needs to continue on the installed system. The first boot
-# installs it: atd runs a job that is already due when it starts. The job then touches /tmp/python_install_done, which tuxifier-playbook waits for.
-- name: Install python3.12 on the first boot of the installed system
+# Version 8 has no python3.12 (its python3 is 3.6, too old for the ansible modules), which the playbook needs to continue on the installed system. The dnf
+# module of ansible-core before 2.21 cannot do this, so the dnf of the installed system is run as a command.
+- name: Install python3.12 in the installed system
+  when: ansible_tuxifier__distribution.version == '8' and __continue_install
+  ansible.builtin.command:
+    argv: [/usr/bin/dnf, install, -y, python3.12]
+  register: __dnf_python
+  until: __dnf_python is succeeded
+  retries: 5
+  delay: 10
+  changed_when: "'Nothing to do' not in __dnf_python.stdout"
+  # dnf verifies the signatures with the first rpmkeys in the PATH, which would be the one of python-nest: it does not read the keys of the installed system.
+  environment:
+    PATH: /usr/sbin:/usr/bin
   vars:
     ansible_shell_executable: /tmp/namespaced-chrooted-ansible-shell
     ansible_python_interpreter: "{{ python_interpreter }}"
-  when: ansible_tuxifier__distribution.version == '8' and __continue_install
-  block:
-    - name: Stat python3.12
-      ansible.builtin.stat:
-        path: /usr/bin/python3.12
-      register: __python3
-
-    - name: Enable atd
-      ansible.builtin.systemd:
-        name: atd
-        enabled: true
-
-    - name: Queue the python3.12 install  # noqa: no-changed-when
-      when: not __python3.stat.exists
-      ansible.builtin.command:
-        argv:
-          - at
-          - now
-        stdin: "until dnf install -y python3.12; do sleep 10; done&&touch /tmp/python_install_done"
 
 # The first partition pool with a volume at /boot, or else at /boot/efi.
 - name: Set_fact __boot_disk

@@ -23,7 +23,5 @@ ansible_tuxifier__distribution:
     - 'mdadm'
     - "{{ 'efibootmgr' if ansible_tuxifier__efi_booted else '' }}"
     - 'sqlite'
-    # Queues the python3.12 install of the first boot, see post_minimal_install.yml.
-    - 'at'
 
 ansible_tuxifier__gpg_key: etc/pki/rpm-gpg/RPM-GPG-KEY-redhat-release
