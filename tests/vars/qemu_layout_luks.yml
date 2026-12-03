@@ -17,7 +17,7 @@ ansible_tuxifier__installdisk:
         fs_type: swap
         fs_label: swap
       - name: root
-        size: 4GiB
+        size: 6GiB
         fs_type: "{{ __test_fs_type }}"
         fs_label: root
         fs_create_options: "-O ^orphan_file"
