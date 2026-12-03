@@ -47,12 +47,12 @@
         owner: root
       loop: "{{ ((__authorized_keys['content'] | b64decode).splitlines() + ansible_tuxifier__root_authorized_keys) | select | unique }}"
 
-# Version 8 has no python3.12 (its python3 is 3.6, too old for the ansible modules), which the playbook needs to continue on the installed system. The dnf
-# module of ansible-core before 2.21 cannot do this, so the dnf of the installed system is run as a command.
-- name: Install python3.12 in the installed system
+# The python3 of version 8 is 3.6, too old for the ansible modules, with which the playbook continues on the installed system: they need 3.9 or newer, of which
+# dnf picks one. The dnf module of ansible-core before 2.21 cannot do this, so the dnf of the installed system is run as a command.
+- name: Install python 3.9 or newer in the installed system
   when: ansible_tuxifier__distribution.version == '8' and __continue_install
   ansible.builtin.command:
-    argv: [/usr/bin/dnf, install, -y, python3.12]
+    argv: [/usr/bin/dnf, install, -y, "python(abi) >= 3.9"]
   register: __dnf_python
   until: __dnf_python is succeeded
   retries: 5
