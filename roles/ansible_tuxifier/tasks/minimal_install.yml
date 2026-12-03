@@ -126,7 +126,6 @@
 
     - name: Install the glibc packages and what they need  # noqa: no-changed-when
       when: __stage1_missing_urls | length > 0
-      notify: Relabel sysroot
       ansible.builtin.command:
         argv: "{{ [ansible_tuxifier__rpm_bin, '--root', '/tuxifier-sysroot'] + ansible_tuxifier__rpm_define_args + ['--install'] + __stage1_missing_urls }}"
 
@@ -202,7 +201,6 @@
 # version 8. It runs in the chroot, which is why it has no --root.
 - name: Install the missing rpms  # noqa: no-changed-when
   when: __missing_urls | length > 0
-  notify: Relabel sysroot
   ansible.builtin.command:
     argv: "{{ [('/usr/bin/rpm' if __sysroot_bdb else ansible_tuxifier__rpm_bin), '--install'] + __missing_urls }}"
   delegate_to: "{{ __chroot_host }}"
@@ -255,7 +253,6 @@
         mode: "0755"
 
     - name: Import the database  # noqa: no-changed-when
-      notify: Relabel sysroot
       ansible.builtin.shell:
         cmd: /usr/bin/rpmdb --importdb < /var/tmp/tuxifier-rpmdb.export
         executable: /bin/sh

@@ -6,15 +6,9 @@
   register: __test_label
   changed_when: false
 
-- name: Read the file of the pending relabel
-  ansible.builtin.raw: test -e /.autorelabel && echo present || echo absent
-  register: __test_autorelabel
-  changed_when: false
-
 - name: Check the labels
   ansible.builtin.assert:
     that:
       - (__test_label.stdout is search('etc_t')) == (__test_expect_labeled | bool)
       - (__test_label.stdout is search('unlabeled_t')) != (__test_expect_labeled | bool)
-      - __test_autorelabel.stdout_lines[0] | trim == 'absent'
     fail_msg: "ansible_tuxifier__strict_selinux: expected labeled {{ __test_expect_labeled }}, got {{ __test_label.stdout }}"

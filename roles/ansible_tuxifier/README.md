@@ -5,7 +5,7 @@ Description: Partition and install a server from the initramfs built with dracut
 ## Dependencies
 
 ### ansible-core
-ansible-core 2.15 or newer.
+ansible-core 2.19 or newer, because the module `serestorecon` uses the module utils of `community.general` 13.0.0 or newer.
 
 The role does not use `package_facts` to read the packages of an already installed system: up to ansible-core 2.20 the rpm backend of that module uses
 the rpm python bindings, which look for the database in the python-nest prefix and can not be given the rpm macros. The role runs `rpm -qa` of the
@@ -197,7 +197,8 @@ Below the list of Optional `host_vars`, followed by more extensive explanation a
 | Variable                                 | Type | Description                                                                                                                                                                              |
 |------------------------------------------|------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `ansible_tuxifier__root_authorized_keys` | list | A list of ssh pub keys to be added to the `authorized_keys` file of the root user. This list is added to the list off ssh keys of [dracut-sshd](https://github.com/gsauthof/dracut-sshd) |
-| `ansible_tuxifier__strict_selinux`       | bool | Relabel the installed system at its first boot, see [ansible_tuxifier__strict_selinux](#ansible_tuxifier__strict_selinux).                                                               |
+| `ansible_tuxifier__strict_selinux`       | bool | Relabel the installed system at the end of the install, see [ansible_tuxifier__strict_selinux](#ansible_tuxifier__strict_selinux). Default `false`. |
+| `ansible_tuxifier__serelabel_excludes`   | list | Paths that `ansible_tuxifier__strict_selinux` does not relabel. Default `/proc`, `/sys`, `/dev`, `/local/conda`, `/boot/efi`, `/run`. |
 | `ansible_tuxifier__continue_install`     | bool | Continue booting the installed system (`true`) or power off (`false`, default) after the install, see [ansible_tuxifier__continue_install](#ansible_tuxifier__continue_install).         |
 | `ansible_tuxifier__reinstall`            | bool | Wipe the install disks before creating the storage layout. Default `false`.                                                                                                              |
 | `ansible_tuxifier__safe_mode`            | bool | Default `true`: nothing is destroyed and nothing is written to an existing install. Set it to `false` with `-e` to install on an existing layout, see [ansible_tuxifier__safe_mode](#ansible_tuxifier__safe_mode). |
@@ -253,13 +254,30 @@ ansible_tuxifier__root_authorized_keys:
 ```
 
 ### ansible_tuxifier__strict_selinux
-`ansible_tuxifier__strict_selinux: true` makes tuxifier relabel the installed system at its first boot: everything tuxifier writes to `/tuxifier-sysroot` notifies
-the `Relabel sysroot` handler, which runs `fixfiles -F onboot` in the chroot. It does not enable or disable SELinux; that is up to the
-installed packages (`selinux-policy-targeted`) and their configuration.
-The relabel is skipped when `ansible_tuxifier__continue_install` is `true`.
+`ansible_tuxifier__strict_selinux: true` (default `false`) makes tuxifier give the files of the installed system their SELinux label at the end of the
+install: the files that tuxifier writes, and what the packages and their scriptlets write, would otherwise be `unlabeled_t`, and an installed system
+with unlabeled files does not boot properly. It does not enable or disable SELinux; that is up to the installed packages (`selinux-policy-targeted`)
+and their configuration. It does nothing in safe mode.
 
-Depending on the distribution, it might be required to have the first boot in a `selinux` `permissive` mode. Tuxifier does not set
-this: add `enforcing=0` to the kernel arguments of grub yourself if needed.
+How it works: after the post install, the last change of the role in the installed system, the module `geertsky.tuxifier.serestorecon`
+(`plugins/modules/serestorecon.py`) runs in the chroot with the python of python-nest, which has the SELinux bindings (`libselinux`). It walks `/` of
+the installed system, including the other filesystems mounted below it, and restores the complete context (`context: full`) of every path whose label
+differs from the policy of the installed system (`SELINUXTYPE` in `/etc/selinux/config`). No policy has to be loaded for that
+(`require_selinux_enabled: false`). The role then reports the number of paths that it has relabeled. The initramfs is built without the dracut module
+`selinux` (`dracut -o selinux`), so it does not load the policy of the installed system; the systemd of the installed system loads it at its first
+boot. The behaviour follows from that:
+
+- Every path is checked, not only what the run itself changes: a label that differs from the policy is replaced, also one that was set by hand with
+  `chcon`. To keep a label, add a rule for it to the policy of the installed system (`semanage fcontext`) or exclude the path.
+- Every run with safe mode off relabels, so a repeated run also labels what an interrupted run left behind.
+- The role does not look at `SELINUX=` in `/etc/selinux/config`: it also relabels when SELinux is disabled there.
+- It works for both values of `ansible_tuxifier__continue_install`: there is no relabel at the first boot, so no extra reboot.
+- A path that can not be relabeled fails the run. The machine then stays in the initramfs: it does not continue its boot and does not power off.
+
+`ansible_tuxifier__serelabel_excludes` lists the paths, as the installed system sees them, that are not relabeled, each with everything below it. The
+default holds the virtual filesystems and python-nest, which are mounted in `/tuxifier-sysroot` during the install, `/boot/efi` (the vfat of the EFI
+system partition has no labels) and `/run` (a tmpfs at boot). The variable replaces the default, so keep these entries when you add a path. On a BIOS
+machine the role removes `/boot/efi` from the installed system, whatever the value of `ansible_tuxifier__strict_selinux`.
 
 ### ansible_tuxifier__continue_install
 With the `ansible_tuxifier__continue_install` host_var (default `false`) we can control what should happen after the minimal install is finished.<br>
@@ -353,7 +371,7 @@ ansible_tuxifier__installdistribution:
 ansible_tuxifier__root_authorized_keys:
   - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOm4c78woS/1JU/A+jeAuKjuThZSH7qUbzuS+ldogq2v geert@clt-mgt05'
 
-ansible_tuxifier__strict_selinux: true # Touches /.autorelabel
+ansible_tuxifier__strict_selinux: true # Relabel the installed system at the end of the install
 
 ansible_tuxifier__continue_install: false # When true, then it needs kernel version == installed kernel version. This is forced by tuxifier.
 

@@ -152,8 +152,18 @@ argument_specs:
       ansible_tuxifier__strict_selinux:
         type: bool
         description:
-          - "Whether SELinux is enabled for the installed system."
-          - "Some distributions may require the first boot to use permissive mode."
+          - "Relabel the installed system at the end of the install, with the module geertsky.tuxifier.serestorecon in the chroot."
+          - "Every path whose label differs from the policy of the installed system gets the complete context of that policy."
+          - "Nothing is relabeled in safe mode. A path that can not be relabeled fails the run."
+          - "Needs an initramfs built without the dracut module selinux (dracut -o selinux): the initramfs then does not load the policy of the installed system, and the systemd of the installed system loads it at its first boot."
+
+      ansible_tuxifier__serelabel_excludes:
+        type: list
+        elements: str
+        description:
+          - "Absolute paths in the installed system that ansible_tuxifier__strict_selinux does not relabel, each with everything below it."
+          - "By default the virtual filesystems and python-nest, which are mounted in /tuxifier-sysroot during the install, /boot/efi (the vfat of the EFI system partition has no labels) and /run (a tmpfs at boot)."
+          - "The value replaces the default."
 
       ansible_tuxifier__continue_install:
         type: bool

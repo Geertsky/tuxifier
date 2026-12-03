@@ -30,12 +30,13 @@ The variables, the supported distributions and the behaviour of each option are 
 | Module | Description |
 |--------|-------------|
 | `geertsky.tuxifier.generate_minimal_install_info` | Resolves the packages and package groups of the `minimalpackages` of a distribution, with their dependencies, against its repository. Returns `packages`, a list of dicts with the `name` and the `url` of every package, `rpm_urls` with the same URLs as one string, and `package_count`. |
+| `geertsky.tuxifier.serestorecon` | Restores the SELinux contexts of a path to those of the policy, also while no policy is loaded (`require_selinux_enabled: false`). Returns `changed_paths`, a list of dicts with the `path` and its `previous` and `restored` context. |
 
 The role uses `generate_minimal_install_info` to find the packages to install, and installs them with the `rpm` of the python-nest environment, see the README of the role. See `ansible-doc geertsky.tuxifier.generate_minimal_install_info` for the parameters and return values.
 
 ## Requirements
 
-* ansible-core 2.15 or newer (`requires_ansible` in [meta/runtime.yml](meta/runtime.yml)), and the collections `community.general` and `ansible.posix`. The collections are installed with this collection.
+* ansible-core 2.19 or newer (`requires_ansible` in [meta/runtime.yml](meta/runtime.yml)), and the collections `community.general` and `ansible.posix`. The collections are installed with this collection. `serestorecon` needs `community.general` 13.0.0 or newer.
 * The role [linux-system-roles.storage](https://github.com/linux-system-roles/storage), release 1.23.0 or newer.
 * The Python `dnf` module (`python3-dnf`) for `/usr/bin/python3` on the Ansible controller: `generate_minimal_install_info` is delegated to `localhost`, so the controller has to be an RPM based distribution.
 * The machine to install has to boot an initramfs built with [dracut-incubator](https://github.com/Geertsky/dracut-incubator).
@@ -59,7 +60,7 @@ ansible_tuxifier__installdistribution:
   version: "9"
 
 ansible_tuxifier__rootpw: rootpw        # keep this in an Ansible Vault
-ansible_tuxifier__strict_selinux: true  # relabel the installed system at its first boot
+ansible_tuxifier__strict_selinux: true  # relabel the installed system at the end of the install
 storage_disklabel_type: gpt
 ansible_tuxifier__installdisk_boot_disk: /dev/vda   # there is no /boot volume to take the boot disk from
 ansible_tuxifier__installdisk:
