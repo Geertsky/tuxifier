@@ -1,0 +1,7 @@
+---
+bugfixes:
+  - >-
+    ansible_tuxifier - the BIOS boot loader check names the partitions of a boot disk under ``/dev/disk/`` with ``-part``.
+trivial:
+  - >-
+    ansible_tuxifier - simplify the Jinja of the role, and build the packages of version 8 from the common list.

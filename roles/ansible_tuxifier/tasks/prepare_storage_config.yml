@@ -27,7 +27,7 @@
     dest: /tuxifier-sysroot/etc/crypttab
     content: |
       {% for id in __luks_ids %}
-      {{ id | regex_replace(__luks_regex, '\6') }} UUID={{ id | regex_replace(__luks_regex, '\1-\2-\3-\4-\5') }} none {{ ansible_tuxifier__crypttab_options }}
+      {{ id | regex_replace(__luks_regex, '\6 UUID=\1-\2-\3-\4-\5') }} none {{ ansible_tuxifier__crypttab_options }}
       {% endfor %}
     mode: '0600'
   vars:

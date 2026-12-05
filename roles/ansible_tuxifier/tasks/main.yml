@@ -61,7 +61,7 @@
 - name: Set_fact the install disks are empty
   when: __safe_mode
   ansible.builtin.set_fact:
-    __disks_empty: "{{ __disk_signatures.results | map(attribute='stdout') | map('trim') | select | list | length == 0 }}"
+    __disks_empty: "{{ __disk_signatures.results | map(attribute='stdout') | join | trim == '' }}"
 
 - name: Deploy namespaced ansible_shell_wrapper
   ansible.builtin.copy:
@@ -152,10 +152,10 @@
 
         - name: Set_fact the distribution in /tuxifier-sysroot
           ansible.builtin.set_fact:
-            __sysroot_distribution_id: "{{ __os_release | regex_search('(?m)^ID=\"?([^\"\\n]+)', '\\1') | default([''], true) | first }}"
-            __sysroot_distribution_version: "{{ __os_release | regex_search('(?m)^VERSION_ID=\"?([0-9]+)', '\\1') | default([''], true) | first }}"
+            __sysroot_distribution_id: "{{ __os_release | regex_findall('(?m)^ID=\"?([^\"\\n]+)') | first | default('') }}"
+            __sysroot_distribution_version: "{{ __os_release | regex_findall('(?m)^VERSION_ID=\"?([0-9]+)') | first | default('') }}"
           vars:
-            __os_release: "{{ (__sysroot_os_release.content | b64decode) if __sysroot_os_release.content is defined else '' }}"
+            __os_release: "{{ __sysroot_os_release.content | default('') | b64decode }}"
 
     # The kernel of the installer is installed in /tuxifier-sysroot, so that it boots into it: see __boot_installed_system.
     - name: Stat vmlinuz of the running kernel
@@ -170,12 +170,12 @@
     - name: Report on /tuxifier-sysroot
       when: __safe_mode
       vars:
-        __distribution_differs: >-
-          {{ __sysroot_distribution_id != ansible_tuxifier__installdistribution['name']
-             or __sysroot_distribution_version != (ansible_tuxifier__installdistribution['version'] | string) }}
+        __other_distribution: >-
+          {{ __sysroot_distribution_id is truthy
+             and (__sysroot_distribution_id != ansible_tuxifier__installdistribution['name']
+                  or __sysroot_distribution_version != (ansible_tuxifier__installdistribution['version'] | string)) }}
         __needs_install: >-
-          {{ __sysroot_state.state != 'COMPLETE' or not ansible_tuxifier__current_version_installed
-             or (__distribution_differs | bool and __sysroot_distribution_id | length > 0) }}
+          {{ __sysroot_state.state != 'COMPLETE' or not ansible_tuxifier__current_version_installed or __other_distribution }}
         __report: >-
           Safe mode, nothing was written. Install state of /tuxifier-sysroot: {{ __sysroot_state.state }}{{
           ' (the first stage is missing)' if __sysroot_state.state in ['EMPTY', 'STAGE1_PARTIAL'] else
@@ -183,7 +183,7 @@
           The kernel {{ ansible_facts['kernel'] }} is {{ '' if ansible_tuxifier__current_version_installed else 'not ' }}installed.{{
           (' It holds ' ~ __sysroot_distribution_id ~ ' ' ~ __sysroot_distribution_version ~ ', the distribution to install is '
            ~ ansible_tuxifier__installdistribution['name'] ~ ' ' ~ ansible_tuxifier__installdistribution['version'] ~ '.')
-          if __distribution_differs | bool and __sysroot_distribution_id | length > 0 else '' }}{{
+          if __other_distribution else '' }}{{
           ' Run the playbook with -e ansible_tuxifier__safe_mode=false to install.' if __needs_install | bool else '' }}
       block:
         - name: Report the install state

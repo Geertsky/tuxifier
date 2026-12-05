@@ -34,8 +34,7 @@
   changed_when: false
   failed_when:
     - __mdadm_incremental.rc != 0
-    - "'no recognisable superblock' not in __mdadm_incremental.stderr"
-    - "'Device or resource busy' not in __mdadm_incremental.stderr"
+    - __mdadm_incremental.stderr is not search('no recognisable superblock|Device or resource busy')
 
 # The arrays and their volume groups exist now, and the swap usage has to be known to switch it off below.
 - name: Refresh the device and swap facts
@@ -79,11 +78,8 @@
       {%- for disk in ansible_tuxifier__installdisk -%}
         {%- set vols = namespace(items=[]) -%}
         {%- for vol in disk.volumes | default([]) -%}
-          {%- if vol.mount_point | default('') -%}
-            {%- set vols.items = vols.items + [vol | combine({'mount_point': '/tuxifier-sysroot' ~ ('' if vol.mount_point == '/' else vol.mount_point)})] -%}
-          {%- else -%}
-            {%- set vols.items = vols.items + [vol] -%}
-          {%- endif -%}
+          {%- set prefixed = {'mount_point': ('/tuxifier-sysroot/' ~ vol.mount_point) | normpath} if vol.mount_point | default('') else {} -%}
+          {%- set vols.items = vols.items + [vol | combine(prefixed)] -%}
         {%- endfor -%}
         {%- set ns.disks = ns.disks + [disk | combine({'volumes': vols.items})] -%}
       {%- endfor -%}

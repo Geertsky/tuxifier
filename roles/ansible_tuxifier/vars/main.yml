@@ -56,6 +56,10 @@ ansible_tuxifier__generic_virtual_filesystems:
 
 ansible_tuxifier__virtual_filesystems: "{{ ansible_tuxifier__generic_virtual_filesystems + (ansible_tuxifier__efi_virtual_filesystem if ansible_tuxifier__efi_booted else []) }}"
 
+# The distribution with the repository of the install distribution, when that sets one.
+ansible_tuxifier__distribution_with_repo: >-
+  {{ ansible_tuxifier__distribution | combine({'repo': ansible_tuxifier__installdistribution.repo | default(ansible_tuxifier__distribution.repo)}) }}
+
 # The inventory host of the chroot, see minimal_install.yml.
 __chroot_host: "{{ inventory_hostname }}_chroot"  # noqa: var-naming[no-role-prefix]
 

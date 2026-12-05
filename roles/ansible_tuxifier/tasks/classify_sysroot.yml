@@ -23,17 +23,17 @@
 
 - name: Set_fact the state of the sysroot
   ansible.builtin.set_fact:
-    __state_key: "{{ __bits[:4] | join('') }}+{{ __bits[4:] | join('') }}"
-    __sysroot_state: "{{ __swap_state if __swap_state is mapping else (__state_table[__class][__bits[:4] | join('')] | default(__unknown)) }}"
-    __sysroot_bdb: "{{ __bits[2] == 1 }}"
+    __state_key: "{{ __bits[:4] }}+{{ __bits[4:] }}"
+    __sysroot_state: "{{ __swap_state if __swap_state is mapping else (__state_table[__class][__bits[:4]] | default(__unknown)) }}"
+    __sysroot_bdb: "{{ __bits[2] == '1' }}"
   vars:
-    __bits: "{{ __marks.results | map(attribute='stat.exists') | map('int') | list }}"
+    __bits: "{{ __marks.results | map(attribute='stat.exists') | map('int') | join }}"
     __class: "{{ 'native_bdb' if (version | string) == '8' else 'native_sqlite' }}"
     __unknown: {state: INCONSISTENT}
     # only version 8 has a conversion, so only there the old database can exist. The live database in /var/lib/rpm is B (bdb only),
     # S (sqlite, with or without bdb) or N (none).
-    __live: "{{ 'S' if __bits[3] else ('B' if __bits[2] else 'N') }}"
-    __swap_state: "{{ __swap[(__bits[4:] | join('')) ~ __live] | default('') if __class == 'native_bdb' else '' }}"
+    __live: "{{ 'S' if __bits[3] == '1' else ('B' if __bits[2] == '1' else 'N') }}"
+    __swap_state: "{{ __swap[__bits[4:] ~ __live] | default('') if __class == 'native_bdb' else '' }}"
     # While the old database has its file the conversion is not finished, whatever the new database in /var/lib/rpm looks like: the old
     # one is put back and the conversion starts again. Without its file the new database was complete and the old directory is left over.
     __swap:

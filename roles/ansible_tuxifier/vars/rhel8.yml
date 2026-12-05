@@ -9,19 +9,11 @@ ansible_tuxifier__distribution:
   efi_entry_regex: 'HD\([^)]*\)/File\((.*)\)'
   grub_cfg: '/boot/grub2/grub.cfg'
   grub_cfg_full_on_esp: true
-  repo: "{{ ansible_tuxifier__installdistribution.repo | default({'type': 'baseurl', 'url': '<rhel mirror url>'}) }}"
-  minimalpackages:
-    - '@Core'
-    - 'util-linux'
-    - 'coreutils'
-    - "{{ 'kernel-' ~ ansible_facts['kernel'] if (ansible_tuxifier__continue_install | default(false) | bool) else 'kernel' }}"
-    - "{{ 'grub2-efi-x64' if ansible_tuxifier__efi_booted else 'grub2-pc' }}"
-    - "{{ 'grub2-tools-efi' if ansible_tuxifier__efi_booted else '' }}"
-    - "{{ 'shim-x64' if ansible_tuxifier__efi_booted else '' }}"
-    - 'lvm2'
-    - 'cryptsetup'
-    - 'mdadm'
-    - "{{ 'efibootmgr' if ansible_tuxifier__efi_booted else '' }}"
-    - 'sqlite'
+  # RHEL mirrors are not public: set ansible_tuxifier__installdistribution.repo to the BaseOS repository of your mirror.
+  repo:
+    type: 'baseurl'
+    url: '<rhel mirror url>'
+  # The common list of vars/main.yml, without python3.
+  minimalpackages: "{{ ansible_tuxifier__minimal_packages | reject('equalto', 'python3') | list }}"
 
 ansible_tuxifier__gpg_key: etc/pki/rpm-gpg/RPM-GPG-KEY-redhat-release

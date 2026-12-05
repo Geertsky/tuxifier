@@ -69,15 +69,10 @@
 - name: Set_fact __boot_disk
   ansible.builtin.set_fact:
     __boot_disk: >-
-      {%- set ns = namespace(disks=[]) -%}
-      {%- for mountpoint in ['/boot', '/boot/efi'] -%}
-      {%- for pool in ansible_tuxifier__installdisk if pool.type == 'partition' -%}
-      {%- for volume in pool.volumes | default([]) if (volume.mount_point | default('')) == mountpoint -%}
-      {%- set ns.disks = ns.disks + [pool.name] -%}
-      {%- endfor -%}
-      {%- endfor -%}
-      {%- endfor -%}
-      {{ ansible_tuxifier__installdisk_boot_disk | default(ns.disks | first | default('')) }}
+      {{ ansible_tuxifier__installdisk_boot_disk | default(
+           ansible_tuxifier__installdisk | selectattr('type', 'equalto', 'partition') | subelements('volumes', skip_missing=True)
+           | selectattr('1.mount_point', 'defined') | selectattr('1.mount_point', 'in', ['/boot', '/boot/efi'])
+           | sort(attribute='1.mount_point') | map(attribute='0.name') | first | default('')) }}
 
 - name: Validate __boot_disk
   ansible.builtin.assert:
@@ -95,7 +90,8 @@
         __biosboot_device: >-
           {%- set partitions = ansible_tuxifier__installdisk | selectattr('name', 'equalto', __boot_disk) | map(attribute='volumes') | flatten
               | selectattr('fs_type', 'defined') | selectattr('fs_type', 'equalto', 'biosboot') | map(attribute='name') | list -%}
-          {{ (__boot_disk ~ ('p' if __boot_disk[-1] is match('[0-9]') else '') ~ partitions[0]) if partitions | length > 0 else '' }}
+          {%- set separator = '-part' if __boot_disk is match('/dev/disk/') else 'p' if __boot_disk[-1] is match('[0-9]') else '' -%}
+          {{ __boot_disk ~ separator ~ partitions[0] if partitions | length > 0 else '' }}
 
     # The disk is read from the initramfs itself: entering the mount namespace of the sysroot is not needed
     # for that, and the nsenter of the namespaced shell fails here with rc 1, which is also the rc of "not found".
@@ -176,15 +172,13 @@
     - name: Set_fact __efi_entries, __efi_bootorder and __efi_label
       ansible.builtin.set_fact:
         __efi_entries: "{{ __efibootmgr_entries.stdout_lines | select('search', __esp_partuuid) | list }}"
-        __efi_bootorder: >-
-          {{ __efibootmgr_entries.stdout_lines | select('match', '^BootOrder:') | first | default('')
-             | regex_replace('^BootOrder:\s*', '') | split(',') }}
+        __efi_bootorder: "{{ __efibootmgr_entries.stdout_lines | select('match', '^BootOrder:') | join | regex_findall('[0-9A-Fa-f]{4}') }}"
         __efi_label: "{{ ansible_tuxifier__distribution.name | capitalize }}"
 
     - name: Set_fact __efi_bootnr and __efi_loader
       ansible.builtin.set_fact:
         __efi_bootnr: "{{ __efi_entry | regex_replace('^Boot([0-9A-Fa-f]{4}).*', '\\1') }}"
-        __efi_loader: "{{ (__efi_entry | regex_search(ansible_tuxifier__distribution.efi_entry_regex, '\\1') | default([''], true) | first) | regex_replace('\\\\', '/') }}"
+        __efi_loader: "{{ __efi_entry | regex_findall(ansible_tuxifier__distribution.efi_entry_regex) | first | default('') | regex_replace('\\\\', '/') }}"
       vars:
         __efi_entry: "{{ __efi_entries | first | default('') }}"
 
@@ -208,8 +202,7 @@
               - "{{ item }}"
           loop: >-
             {{ __efibootmgr_entries.stdout_lines
-               | select('match', '^Boot[0-9A-Fa-f]{4}\*? +' ~ __efi_label ~ '\s')
-               | map('regex_replace', '^Boot([0-9A-Fa-f]{4}).*', '\1') | list }}
+               | map('regex_findall', '^Boot([0-9A-Fa-f]{4})\*? +' ~ __efi_label ~ '\s') | flatten }}
 
         - name: Install grub2 at efi  # noqa: no-changed-when
           ansible.builtin.command:

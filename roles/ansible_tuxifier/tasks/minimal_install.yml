@@ -18,8 +18,8 @@
 - name: Resolve install packages
   geertsky.tuxifier.generate_minimal_install_info:
     distribution: >-
-      {{ ansible_tuxifier__distribution | combine({'repo': ansible_tuxifier__installdistribution.repo | default(ansible_tuxifier__distribution.repo),
-                                 'minimalpackages': ansible_tuxifier__distribution.minimalpackages | default(ansible_tuxifier__minimal_packages)}) }}
+      {{ ansible_tuxifier__distribution_with_repo
+         | combine({'minimalpackages': ansible_tuxifier__distribution.minimalpackages | default(ansible_tuxifier__minimal_packages)}) }}
   register: ansible_tuxifier__generate_minimal_install
   delegate_to: localhost
   vars:
@@ -30,9 +30,7 @@
 # Only the names are used: the urls are the ones of ansible_tuxifier__generate_minimal_install, so that both stages install the same versions.
 - name: Resolve the packages of the first stage  # noqa: var-naming[no-role-prefix]
   geertsky.tuxifier.generate_minimal_install_info:
-    distribution: >-
-      {{ ansible_tuxifier__distribution | combine({'repo': ansible_tuxifier__installdistribution.repo | default(ansible_tuxifier__distribution.repo),
-                                 'minimalpackages': ['glibc']}) }}
+    distribution: "{{ ansible_tuxifier__distribution_with_repo | combine({'minimalpackages': ['glibc']}) }}"
   register: generate_bootstrap_install
   delegate_to: localhost
   vars:
@@ -48,7 +46,7 @@
 
 - name: Check that the first stage is part of the install
   ansible.builtin.assert:
-    that: __stage1_packages | length == generate_bootstrap_install.packages | length
+    that: generate_bootstrap_install.packages | map(attribute='name') is subset(__stage1_packages | map(attribute='name'))
     fail_msg: "The glibc packages {{ generate_bootstrap_install.packages | map(attribute='name') | list }} are not all in the packages to install."
 
 - name: Classify the install state of /tuxifier-sysroot
