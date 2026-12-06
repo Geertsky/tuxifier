@@ -48,10 +48,10 @@
   community.general.lvg:
     vg: "{{ item }}"
     state: active
-  loop: "{{ ansible_tuxifier__installdisk | selectattr('type', 'equalto', 'lvm') | map(attribute='name') | list }}"
-  when:
-    - not (ansible_tuxifier__reinstall | bool)
-    - item in (ansible_facts['lvm']['vgs'] | default({}))
+  loop: >-
+    {{ ansible_tuxifier__installdisk | selectattr('type', 'equalto', 'lvm') | map(attribute='name')
+       | select('in', ansible_facts['lvm']['vgs'] | default({})) | list }}
+  when: not (ansible_tuxifier__reinstall | bool)
   changed_when: false
 
 - name: Make certain swap is not active
@@ -74,16 +74,10 @@
     # The storage role mounts the filesystems and writes them to the /etc/fstab of the initramfs. The mount points
     # are seen from the installed system, so they are prepended with /tuxifier-sysroot here; / becomes /tuxifier-sysroot.
     storage_pools: >-
-      {%- set ns = namespace(disks=[]) -%}
-      {%- for disk in ansible_tuxifier__installdisk -%}
-        {%- set vols = namespace(items=[]) -%}
-        {%- for vol in disk.volumes | default([]) -%}
-          {%- set prefixed = {'mount_point': ('/tuxifier-sysroot/' ~ vol.mount_point) | normpath} if vol.mount_point | default('') else {} -%}
-          {%- set vols.items = vols.items + [vol | combine(prefixed)] -%}
-        {%- endfor -%}
-        {%- set ns.disks = ns.disks + [disk | combine({'volumes': vols.items})] -%}
-      {%- endfor -%}
-      {{ ns.disks }}
+      {{ ansible_tuxifier__installdisk | to_json
+         | regex_replace('("mount_point": ")/*(?=[^"])', '\1/tuxifier-sysroot/')
+         | regex_replace('("mount_point": "/tuxifier-sysroot[^"]*?)/+"', '\1"')
+         | from_json }}
     storage_volumes: []
     ansible_shell_executable: /tmp/namespaced-ansible-shell
 
