@@ -14,11 +14,6 @@ The [README](README.md), the [role README](roles/ansible_tuxifier/README.md) (va
 ## Commands
 
 ```bash
-tox                                    # linters, unit tests of the module and ansible-test
-tox -e yamllint -- roles/              # one tool on one path
-tox -e ansible-lint
-tox -e py314                           # unit tests
-tox -e py314 -- tests/unit/plugins/modules/test_generate_minimal_install_info.py -k <name>   # a single test
 tox -e ansible-test-sanity             # runs on a copy staged as ansible_collections/geertsky/tuxifier
 ansible-galaxy role install -r requirements.yml    # the storage role, which is not a collection dependency
 ```
@@ -50,10 +45,6 @@ The end-to-end test on the six libvirt VMs is the skill `/tuxifier:test-installe
 
 ### Flow of the role
 
-`tasks/main.yml` is the entry point: safety checks and optional disk wipe, storage layout, then inside the namespace the chroot preparation,
-storage configuration, minimal install, post install (passwords, keys, boot loader) and optional SELinux relabel (`serestorecon` module),
-and finally `continue_install.yml`, which lets the initramfs boot on into the installed system or power off.
-
 - **Storage** is delegated to the `linux-system-roles.storage` role (pinned in `requirements.yml`). `ansible_tuxifier__installdisk` is its
   `storage_pools`, with every `mount_point` prefixed with `/tuxifier-sysroot`. The fstab of the installed system is the fstab of the
   initramfs with the prefix removed. md arrays and volume groups that exist are assembled and activated first, else a rerun recreates them.
@@ -74,6 +65,5 @@ and finally `continue_install.yml`, which lets the initramfs boot on into the in
 
 - Role variables are named `ansible_tuxifier__*`, internal ones start with `__`. A change of a public variable also concerns
   `defaults/main.yml`, `meta/argument_specs.yml`, the role README and possibly the host_vars of `tuxifier-playbook`.
-- The minimum is ansible-core 2.19 (`meta/runtime.yml`). `ansible-lint` runs with the `production` profile; lines are at most 160 characters.
 - Commit subjects start with the area: `Scope: <area>|<message>` (for example `Scope: role|...` or `Scope: tests|...`), or `Docs: ...`.
 - Changelog fragments go in `changelogs/fragments/` (antsibull-changelog).
